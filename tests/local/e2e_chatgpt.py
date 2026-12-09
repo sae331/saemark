@@ -5,7 +5,7 @@ R = pathlib.Path(__file__).resolve().parents[2]
 MATHJS = (R / 'node_modules/mathjs/lib/browser/math.js').read_text()
 cfg = tempfile.mkdtemp()
 mock = subprocess.Popen(['node', str(R / 'local/test/mock_openai.js')], env=dict(os.environ, MOCK_PORT='18080'), stdout=subprocess.DEVNULL)
-env = dict(os.environ, SAEMARK_AUTH_BASE='http://127.0.0.1:18080', SAEMARK_API_BASE='http://127.0.0.1:18080', SAEMARK_ISSUER='http://127.0.0.1:18080', SAEMARK_NO_OPEN='1', SAEMARK_CONFIG_DIR=cfg, SAEMARK_APP=str(R / 'dist/index.html'))
+env = dict(os.environ, SAEMARK_AUTH_BASE='http://127.0.0.1:18080', SAEMARK_API_BASE='http://127.0.0.1:18080', SAEMARK_ISSUER='http://127.0.0.1:18080', SAEMARK_NO_OPEN='1', SAEMARK_NO_UPDATE='1', SAEMARK_CONFIG_DIR=cfg, SAEMARK_APP=str(R / 'dist/index.html'))
 srv = subprocess.Popen(['node', str(R / 'local/server.js')], env=env, stdout=subprocess.DEVNULL)
 time.sleep(1.2)
 mlog = lambda: json.loads(urllib.request.urlopen('http://127.0.0.1:18080/_log').read())

@@ -4,7 +4,7 @@ from playwright.sync_api import sync_playwright
 R = pathlib.Path(__file__).resolve().parents[2]
 cfg = tempfile.mkdtemp()
 mock = subprocess.Popen(['node', str(R / 'local/test/mock_openai.js')], env=dict(os.environ, MOCK_PORT='18080'), stdout=subprocess.DEVNULL)
-env = dict(os.environ, SAEMARK_AUTH_BASE='http://127.0.0.1:18080', SAEMARK_API_BASE='http://127.0.0.1:18080', SAEMARK_ISSUER='http://127.0.0.1:18080', SAEMARK_NO_OPEN='1', SAEMARK_CONFIG_DIR=cfg, SAEMARK_APP=str(R / 'dist/index.html'))
+env = dict(os.environ, SAEMARK_AUTH_BASE='http://127.0.0.1:18080', SAEMARK_API_BASE='http://127.0.0.1:18080', SAEMARK_ISSUER='http://127.0.0.1:18080', SAEMARK_NO_OPEN='1', SAEMARK_NO_UPDATE='1', SAEMARK_CONFIG_DIR=cfg, SAEMARK_APP=str(R / 'dist/index.html'))
 srv = subprocess.Popen(['node', str(R / 'local/server.js')], env=env, stdout=subprocess.DEVNULL); time.sleep(1.2)
 fails = []
 def check(c, m):

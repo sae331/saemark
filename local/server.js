@@ -85,7 +85,7 @@ async function handleCallback(params) {
  const r = await request(AUTH + '/api/accounts/oauth/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: form({ grant_type: 'authorization_code', client_id: clientId, code: params.code, code_verifier: st.verifier, redirect_uri: REDIRECT, resource: RESOURCE }) });
  const t = JSON.parse(r.body || '{}'); if (r.status >= 400) throw new Error('Token exchange failed: ' + (t.error_description || t.error || r.status));
  const granted = String(t.scope || '').split(/\s+/);
- if (!granted.includes('chatgpt.tokens.use.direct')) throw new Error('ChatGPT plan usage was not granted. Plan usage needs an eligible ChatGPT plan.');
+ if (t.scope && !granted.includes('chatgpt.tokens.use.direct')) throw new Error('ChatGPT plan usage was not granted. It needs ChatGPT Plus or Pro.');
  const claims = await verifyIdToken(t.id_token, { clientId, nonce: st.nonce });
  const prev = getCred(); if (prev && prev.sub && prev.sub !== claims.sub && prev.client_id === clientId) { /* different account: replace */ }
  writeJSON('chatgpt.json', { client_id: clientId, sub: claims.sub, email: claims.email || null, name: claims.name || null, id_token: t.id_token, access_token: t.access_token, refresh_token: t.refresh_token, scope: t.scope, expires_at: Date.now() + (t.expires_in || 3600) * 1000 });
@@ -130,9 +130,18 @@ async function respond({ model, input, tools }) {
  return { status: 200, json: { text, output: output.filter(o => o.type === 'function_call') } };
 }
 
+/* ---------- Updates: use the latest saemark page from GitHub Pages so fixes arrive without reinstalling ---------- */
+const UPDATE_URL = process.env.SAEMARK_UPDATE_URL || 'https://sae331.github.io/saemark/index.html';
+function fetchText(url, ms = 8000, hops = 3) { return new Promise(resolve => { try { const req = (url.startsWith('http:') ? http : https).get(url, { timeout: ms }, res => { if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && hops) { res.resume(); return resolve(fetchText(new URL(res.headers.location, url).href, ms, hops - 1)) } if (res.statusCode !== 200) { res.resume(); return resolve(null) } const c = []; res.on('data', d => c.push(d)); res.on('end', () => resolve(Buffer.concat(c).toString('utf8'))) }); req.on('timeout', () => { req.destroy(); resolve(null) }); req.on('error', () => resolve(null)) } catch { resolve(null) } }) }
+async function checkForUpdate() {
+ if (process.env.SAEMARK_NO_UPDATE) return;
+ const html = await fetchText(UPDATE_URL);
+ // Only accept a complete saemark page; anything else (captive portal, error page, partial download) is ignored.
+ if (html && html.length > 100000 && html.includes('<title>saemark</title>') && html.includes('var SAE') && html.includes('ENGINE_VERSION') && html.trimEnd().endsWith('</html>')) { try { fs.mkdirSync(DIR, { recursive: true }); fs.writeFileSync(path.join(DIR, 'app-latest.html'), html) } catch {} }
+}
 /* ---------- HTTP server ---------- */
 const APP_FILE = process.env.SAEMARK_APP || path.join(__dirname, 'app', 'index.html');
-function appHtml() { try { const sea = require('node:sea'); if (sea.isSea()) return Buffer.from(sea.getAsset('index.html')) } catch {} try { return fs.readFileSync(APP_FILE) } catch { return Buffer.from('<h1>saemark app file missing</h1>') } }
+function appHtml() { if (!process.env.SAEMARK_NO_UPDATE) { try { return fs.readFileSync(path.join(DIR, 'app-latest.html')) } catch {} } try { return fs.readFileSync(APP_FILE) } catch { return Buffer.from('<h1>saemark app file missing</h1>') } }
 function send(res, status, body, type = 'application/json') { res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body)) }
 function readBody(req) { return new Promise((res, rej) => { const c = []; let n = 0; req.on('data', d => { n += d.length; if (n > 25e6) { rej(new Error('Too large')); req.destroy() } else c.push(d) }); req.on('end', () => res(Buffer.concat(c).toString('utf8'))); req.on('error', rej) }) }
 const page = (title, msg) => `<!DOCTYPE html><meta charset=utf-8><title>${title}</title><body style="font:17px system-ui;padding:40px;color:#1d1130"><h1 style="color:#6c2bd9">${title}</h1><p>${msg}</p><p><a href="/">Back to saemark</a></p>`;
@@ -160,7 +169,8 @@ const server = http.createServer(async (req, res) => {
    const tok = await accessToken(); if (!tok) return send(res, 401, { error: 'not_signed_in' });
    const r = await request(API + '/v1/models', { headers: { Authorization: 'Bearer ' + tok } }); let j = {}; try { j = JSON.parse(r.body) } catch {}
    if (r.status >= 400) return send(res, r.status, { error: 'models_failed', message: j.error?.message || 'Could not list models' });
-   const list = (j.models || []).filter(m => m.visibility === 'list').map(m => ({ id: m.slug, name: m.display_name || m.slug }));
+   let list = (j.models || []).filter(m => !m.visibility || m.visibility === 'list').map(m => ({ id: m.slug || m.id, name: m.display_name || m.slug || m.id })).filter(m => m.id);
+   if (!list.length && Array.isArray(j.data)) list = j.data.map(m => ({ id: m.id, name: m.id })).filter(m => /^(gpt|o\d)/.test(m.id));
    return send(res, 200, { models: list });
   }
   if (u.pathname === '/api/chatgpt/respond' && req.method === 'POST') { const b = JSON.parse(await readBody(req)); const r = await respond(b); return send(res, r.status, r.json) }
@@ -170,5 +180,6 @@ const server = http.createServer(async (req, res) => {
 
 server.on('error', e => { if (process.env.SAEMARK_ELECTRON) { console.error('saemark server error:', e.message); return } if (e.code === 'EADDRINUSE') { console.log(`saemark is already running. Open http://${HOST}:${PORT}`); openBrowser(`http://${HOST}:${PORT}`); setTimeout(() => process.exit(0), 500) } else { console.error(e); process.exit(1) } });
 function openBrowser(url) { if (process.env.SAEMARK_NO_OPEN) return; const cmd = process.platform === 'darwin' ? `open "${url}"` : process.platform === 'win32' ? `start "" "${url}"` : `xdg-open "${url}"`; exec(cmd, () => {}) }
+checkForUpdate();
 server.listen(PORT, HOST, () => { console.log(`saemark is running at http://${HOST}:${PORT}\nKeep this window open while you use saemark. Close it to stop.`); openBrowser(`http://${HOST}:${PORT}`) });
 module.exports = { server, verifyIdToken };

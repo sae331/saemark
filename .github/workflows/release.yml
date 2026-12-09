@@ -31,21 +31,52 @@ jobs:
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: npx electron-builder --publish never
+      - name: Check OpenAI sign-in settings are still what saemark expects
+        shell: bash
+        run: |
+          c=$(curl -fsS https://auth.openai.com/.well-known/openid-configuration)
+          echo "$c" | grep -q '"issuer":"https://auth.openai.com"' || echo "$c" | grep -q '"issuer": "https://auth.openai.com"'
+          echo "$c" | grep -q 'https://auth.openai.com/api/accounts/authorize'
+          echo "$c" | grep -q 'https://auth.openai.com/api/accounts/oauth/token'
+          echo "$c" | grep -q 'https://auth.openai.com/.well-known/jwks.json'
+      - name: Check the Mac app signature (prevents "saemark is damaged")
+        if: runner.os == 'macOS'
+        working-directory: desktop
+        run: |
+          APP="$(ls -d dist/mac*/saemark.app | head -1)"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          codesign -dv "$APP" 2>&1 | grep -E "Signature|Identifier"
+          lipo -archs "$APP/Contents/MacOS/saemark" | grep -q arm64
+          lipo -archs "$APP/Contents/MacOS/saemark" | grep -q x86_64
       - name: Launch test (Mac)
         if: runner.os == 'macOS'
         working-directory: desktop
         run: |
           APP="$(ls -d dist/mac*/saemark.app | head -1)"
-          "$APP/Contents/MacOS/saemark" & PID=$!
+          SAEMARK_NO_UPDATE=1 "$APP/Contents/MacOS/saemark" & PID=$!
           for i in $(seq 1 30); do curl -fs http://127.0.0.1:14550/api/local/ping && break; sleep 1; done
           curl -fs http://127.0.0.1:14550/api/local/ping | grep -q local
           curl -fs http://127.0.0.1:14550/ | grep -q saemark
           kill $PID || true
+      - name: Launch test (Windows, installed copy)
+        if: runner.os == 'Windows'
+        working-directory: desktop
+        shell: pwsh
+        run: |
+          Start-Process -FilePath "dist\saemark-windows-setup.exe" -ArgumentList "/S" -Wait
+          $exe = Join-Path $env:LOCALAPPDATA "Programs\saemark\saemark.exe"
+          if (-not (Test-Path $exe)) { throw "installer did not put saemark.exe in $exe" }
+          $p = Start-Process -FilePath $exe -PassThru
+          $ok = $false
+          for ($i = 0; $i -lt 40; $i++) { try { $r = Invoke-WebRequest -UseBasicParsing http://127.0.0.1:14550/; if ($r.Content -match '<title>saemark</title>') { $ok = $true; break } } catch {}; Start-Sleep 1 }
+          Stop-Process -Name saemark -Force -ErrorAction SilentlyContinue
+          if (-not $ok) { throw "installed saemark did not start" }
       - name: Launch test (Windows)
         if: runner.os == 'Windows'
         working-directory: desktop
         shell: pwsh
         run: |
+          $env:SAEMARK_NO_UPDATE = "1"
           $p = Start-Process -FilePath "dist\win-unpacked\saemark.exe" -PassThru
           $ok = $false
           for ($i = 0; $i -lt 30; $i++) { try { $r = Invoke-WebRequest -UseBasicParsing http://127.0.0.1:14550/api/local/ping; if ($r.Content -match 'local') { $ok = $true; break } } catch {}; Start-Sleep 1 }
