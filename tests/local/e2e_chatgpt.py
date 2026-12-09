@@ -55,7 +55,7 @@ try:
         check(pg.inner_text('#rMark').startswith('4'), 'maths marked 4/4')
         print('Token refresh')
         c = json.loads(f.read_text()); c['expires_at'] = 0; f.write_text(json.dumps(c))
-        pg.click('.nav button[data-go=pick]'); pg.click('#subj .chip[data-s=History]'); pg.locator('.q', has_text='financial policies').click(); pg.click('#markBtn'); pg.wait_for_selector('#v-res.on', timeout=15000)
+        pg.click('.nav button[data-go=pick]'); pg.click('#subj .chip[data-s=History]'); pg.locator('.q', has_text='financial policies').click(); pg.fill('#essay', ESSAY + ' Changed.'); pg.click('#markBtn'); pg.wait_for_selector('#v-res.on', timeout=15000)
         L = mlog(); check(L['refreshCount'] == 1 and json.loads(f.read_text())['refresh_token'] == 'rt-2', 'expired token refreshed once and rotated refresh token saved')
         check(any(x.get('responses', {}).get('auth') == 'Bearer at-refreshed' for x in L['log']), 'refreshed token used for the next call')
         print('Usage limit')

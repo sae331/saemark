@@ -93,6 +93,7 @@ button,select,input,textarea{font:inherit;color:inherit}
 .q p{margin:0;font-weight:500}
 .topics{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:16px;scrollbar-width:thin}
 .topics button{flex:none;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:#fff;font-weight:600;font-size:14px;cursor:pointer;color:var(--mute)}
+.topics[hidden]{display:none}
 .topics button.on{border-color:var(--sun);color:var(--sun);background:color-mix(in srgb,var(--sun) 10%,#fff)}
 .topics button b{font-weight:700;margin-left:4px;opacity:.7}
 .q .foot{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:var(--mute);margin-top:auto}
@@ -127,6 +128,7 @@ button,select,input,textarea{font:inherit;color:inherit}
   <div class="wrap">
   <div class="iosb" id="iosBanner" hidden><span>Install saemark on this iPhone: tap <b>Share</b> <svg width="16" height="18" viewBox="0 0 16 18" aria-hidden="true"><path d="M8 1v11M4 5l4-4 4 4M2 9v7h12V9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg> then <b>Add to Home Screen</b>.</span><button class="btn" id="iosClose" aria-label="Dismiss" style="min-height:36px">Got it</button></div>
   <div class="tabs" id="subj"></div>
+  <div class="topics" id="boards" hidden aria-label="Exam board"></div>
   <div class="topics" id="topics" role="tablist" aria-label="Topics"></div>
   <div class="row" style="justify-content:space-between"><div class="status" id="status"><button data-v="all" class="on">All</button><button data-v="todo">To do</button><button data-v="done">Done</button></div><span class="muted" id="progress" style="font-size:14px;font-weight:600"></span></div>
   <div class="qlist" id="qlist"></div>
@@ -158,6 +160,7 @@ textarea{width:100%;border:1px solid var(--line);border-radius:14px;padding:16px
 .fix{font-size:13px;color:var(--mute);margin:4px 0}
 .metric{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
 .metric div{background:var(--soft);border-radius:14px;padding:14px}.metric b{display:block;font-size:28px;color:var(--sub);line-height:1.1}.metric span{font-size:13px;color:var(--mute)}
+.info{margin-top:14px;background:color-mix(in srgb,var(--sun) 10%,#fff);border:1px solid color-mix(in srgb,var(--sun) 45%,#fff);border-radius:12px;padding:12px 14px;font-size:15px}.info[hidden]{display:none}
 .warn{background:var(--badbg);border-radius:12px;padding:12px 14px;font-weight:600}
 @media(max-width:900px){.ans{grid-template-columns:minmax(0,1fr)}}
 .model{max-width:820px}
@@ -173,7 +176,8 @@ textarea{width:100%;border:1px solid var(--line);border-radius:14px;padding:16px
     <div class="qbox" id="qbox"></div>
     <div id="customBox" hidden>
       <label class="l" for="ctype">Question type</label><select id="ctype"></select>
-      <label class="l" for="cq">Your question</label><textarea id="cq" rows="3" placeholder="Paste the exact question wording"></textarea>
+      <label class="l" for="cq">Your question</label><textarea id="cq" rows="3" placeholder="Paste the exact question wording, or upload it"></textarea>
+      <div class="row" style="margin-top:8px"><label class="btn" style="display:inline-flex;align-items:center;cursor:pointer"><input type="file" id="qFile" accept=".pdf,.docx,.txt,image/*" multiple hidden>Upload question</label><span class="muted" id="qMsg" style="font-size:13px"></span></div>
       <label class="l" for="ctopic">Topic</label><input type="text" id="ctopic" list="topicList" placeholder="e.g. Henry VIII, Parliament, Forensic"><datalist id="topicList"></datalist>
       <div class="row" style="margin-top:10px"><button class="btn" id="saveQ" type="button">Save to my questions</button><span class="muted" id="saveMsg" style="font-size:14px"></span></div>
     </div>
@@ -185,12 +189,15 @@ textarea{width:100%;border:1px solid var(--line);border-radius:14px;padding:16px
     <div class="row" style="align-items:flex-end">
       <div style="max-width:160px"><label class="l" for="qnum">Question number</label><input type="text" id="qnum" placeholder="e.g. 04"></div>
     </div>
-    <details class="schemebox" id="msBox"><summary>Mark scheme for this question <span class="muted" id="msSrc"></span></summary>
+    <details class="schemebox" id="msBox"><summary>Mark scheme for this question <span class="muted" id="msSrc"></span> <span class="tag" id="msOwnTag" hidden>Official scheme added</span></summary>
       <div id="msBody"></div>
       <button class="btn" id="msGen" type="button" style="margin-top:10px" hidden>Write it now</button>
-      <details id="ownScheme" style="margin-top:12px"><summary style="font-size:13px;font-weight:600">Have the official mark scheme? You can paste it here, but you don't need to</summary>
-        <textarea id="scheme" rows="5" placeholder="Optional: paste an official mark scheme. It overrides the built-in one."></textarea></details>
+      <details id="ownScheme" style="margin-top:12px"><summary style="font-size:13px;font-weight:600">Have the official mark scheme? Upload or paste it (optional)</summary>
+        <div class="row" style="margin:8px 0"><label class="btn" style="display:inline-flex;align-items:center;cursor:pointer"><input type="file" id="sFile" accept=".pdf,.docx,.txt,image/*" multiple hidden>Upload mark scheme</label><span class="muted" id="sMsg" style="font-size:13px"></span></div>
+        <textarea id="scheme" rows="5" placeholder="Optional: paste the official mark scheme for this question (levels, AO split, indicative content or M1/A1 points). It overrides the built-in one."></textarea>
+        <div id="schemeInfo" style="font-size:13px;margin-top:6px"></div></details>
     </details>
+    <div class="info" id="reviewNote" hidden></div>
     <label class="l" for="essay">Your answer</label>
     <textarea id="essay" placeholder="Type or paste your essay. Leave a blank line between paragraphs."></textarea>
     <div class="row" style="justify-content:space-between;margin-top:10px">
@@ -215,9 +222,9 @@ textarea{width:100%;border:1px solid var(--line);border-radius:14px;padding:16px
       <div class="row" style="margin-top:8px;font-size:13px"><span class="muted" id="attMsg">None attached</span><button class="btn" id="attClear" type="button" hidden style="min-height:36px">Clear</button></div>
     </div>
     <div class="card">
-      <h3 style="font-size:16px">Handwritten?</h3>
-      <p class="muted" style="font-size:14px;margin:6px 0 10px">Upload photos of your script. It's transcribed into the box so you can check it before marking.</p>
-      <label class="drop" id="drop"><input type="file" id="photo" accept="image/*" multiple hidden>Choose or drop photos</label>
+      <h3 style="font-size:16px">Upload your answer</h3>
+      <p class="muted" style="font-size:14px;margin:6px 0 10px">PDF, Word, text or photos of handwriting. The text goes into the answer box so you can check it before marking.</p>
+      <label class="drop" id="drop"><input type="file" id="photo" accept=".pdf,.docx,.txt,image/*" multiple hidden>Choose or drop files</label>
       <p id="ocrMsg" class="muted" style="font-size:13px;margin:8px 0 0"></p>
     </div>
     <div class="card"><h3 style="font-size:16px">What the examiner wants</h3><ul id="tips"></ul></div>
@@ -281,7 +288,7 @@ mark.w{background:var(--badbg);box-shadow:inset 0 -2px var(--bad)}
 <section class="view" id="v-res"><div class="wrap">
   <div class="row" style="margin-bottom:16px;justify-content:space-between">
     <div class="row"><button class="btn" id="back2">← Edit answer</button><button class="btn" id="modelBtn2">Model answer</button></div>
-    <div class="row"><button class="btn" id="copyFb">Copy feedback</button><button class="btn pri" id="again">New question</button></div>
+    <div class="row"><button class="btn" id="copyFb">Copy feedback</button><button class="btn" id="again">All questions</button><button class="btn pri" id="nextQ">Next question →</button></div>
   </div>
   <div class="res">
     <div>
@@ -308,7 +315,7 @@ mark.w{background:var(--badbg);box-shadow:inset 0 -2px var(--bad)}
     <div>
       <div class="card sec"><h3>Mark breakdown</h3><div class="aos" id="rAos"></div></div>
       <div class="card sec" id="rPtsCard" hidden><h3>Mark-by-mark</h3><div class="scroll"><table class="pts"><thead><tr><th>Mark</th><th>For</th><th>Your work</th><th></th></tr></thead><tbody id="rPts"></tbody></table></div><p class="muted" id="rRef" style="font-size:13px;margin:8px 0 0"></p></div>
-      <div class="card sec"><h3>Examiner's summary</h3><p id="rSum" style="margin:0"></p></div>
+      <div class="card sec"><h3>Examiner's summary</h3><p class="warn" id="rFbNote" hidden style="margin:0 0 10px;font-weight:500"></p><p id="rSum" style="margin:0"></p></div>
       <div class="card sec"><h3 id="rWhyH">Why this level</h3><p id="rWhyLevel" style="margin:0 0 10px"></p><h3 style="font-size:16px">Why not higher</h3><p id="rWhyNot" style="margin:0"></p></div>
       <div class="card sec"><h3>Marks awarded</h3><ul class="list" id="rAw"></ul><h3 style="font-size:16px;margin-top:12px">Marks withheld</h3><ul class="list" id="rWh"></ul></div>
       <div class="card sec"><h3>Evidence from your answer</h3><ul class="list ev" id="rEv"></ul></div>
@@ -343,6 +350,7 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--soft)}
 
 <section class="view" id="v-hist"><div class="wrap">
   <h1 style="font-size:clamp(28px,4vw,40px);font-weight:800;margin-bottom:8px">My marks</h1>
+  <div class="metric" id="histSum" style="margin:0 0 16px"></div>
   <p class="muted" id="bias" style="margin:0 0 18px"></p>
   <div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>Question</th><th>Mark</th><th>Level</th><th>Confidence</th><th>Teacher</th></tr></thead><tbody id="hist"></tbody></table></div>
   <p class="muted" id="histEmpty">Nothing marked yet.</p>
@@ -385,6 +393,7 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--soft)}
   <div class="opt"><h3>Sign in with OpenRouter</h3><p class="muted" style="font-size:14px;margin:0 0 10px">One click. Use Claude or ChatGPT models on your OpenRouter credits.</p><button class="btn pri big" id="orBtn">Sign in with OpenRouter</button><p class="muted" id="orNote" style="font-size:13px;margin:8px 0 6px">Or paste an OpenRouter key:</p><div class="row"><input type="password" id="orKey" placeholder="sk-or-…" autocomplete="off"><button class="btn" id="orSave">Connect</button></div></div>
   <div class="opt"><h3>Anthropic API key (Claude)</h3><p class="muted" style="font-size:14px;margin:0 0 8px">From console.anthropic.com → API keys. Uses your Anthropic API credits.</p><div class="row"><input type="password" id="anKey" placeholder="sk-ant-…" autocomplete="off"><button class="btn" id="anSave">Connect</button></div></div>
   <div class="opt"><h3>OpenAI API key (ChatGPT models)</h3><p class="muted" style="font-size:14px;margin:0 0 8px">From platform.openai.com → API keys. Uses your OpenAI API credits.</p><div class="row"><input type="password" id="oaKey" placeholder="sk-…" autocomplete="off"><button class="btn" id="oaSave">Connect</button></div></div>
+  <label class="row" style="font-size:14px;gap:8px;margin-top:10px;cursor:pointer"><input type="checkbox" id="remember" checked style="width:20px;height:20px"> Remember my key on this device (untick on a shared or school computer)</label>
   <div class="opt" id="modelOpt" hidden><h3>Model</h3><p class="muted" style="font-size:14px;margin:0 0 8px" id="aiNow"></p><div class="row"><select id="aiModel" style="flex:1"></select><button class="btn" id="aiDisconnect">Disconnect</button></div></div>
   <p id="aiMsg" style="font-weight:600;margin:12px 0 0"></p>
   <p class="muted" style="font-size:13px;margin:12px 0 0">Each marked answer uses three or four AI requests on your account.</p>
@@ -419,7 +428,7 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--soft)}
 /* saemark marking core: subject engines, question types, prompts, validation, confidence, benchmarking.
    Pure functions only (no DOM), so it can be unit-tested in Node and inlined into the page. */
 var SAE = (function () {
-const ENGINE_VERSION = '2.1.0';
+const ENGINE_VERSION = '2.2.0';
 
 /* ================= SUBJECT ENGINES ================= */
 const SUBJ = {
@@ -581,7 +590,9 @@ const T = {
 function levelOf(grid, m) { if (!m || m <= 0) return 0; const i = grid.levels.findIndex(([a, b]) => m >= a && m <= b); return i < 0 ? (m > grid.max ? grid.levels.length : 0) : i + 1; }
 function clamp(x, lo, hi) { x = Math.round(+x); if (!isFinite(x)) x = lo; return Math.max(lo, Math.min(hi, x)); }
 function words(s) { return (String(s || '').match(/\S+/g) || []).length; }
-function paras(txt) { return String(txt || '').split(/\n\s*\n|\n(?=\s*\S)/).map(p => p.trim()).filter(Boolean); }
+/* Paragraphs: if the text uses blank lines between paragraphs (typed essays, transcriptions, PDFs), single line breaks are
+   line wraps inside a paragraph; otherwise each line is a paragraph. */
+function paras(txt) { const s = String(txt || '').replace(/\r\n?/g, '\n'); const blocks = /\n[ \t]*\n/.test(s) ? s.split(/\n[ \t]*\n+/).map(p => p.replace(/[ \t]*\n[ \t]*/g, ' ')) : s.split('\n'); return blocks.map(p => p.trim()).filter(Boolean); }
 function norm(s) { return String(s || '').toLowerCase().replace(/[‘’ʼ`´]/g, "'").replace(/[“”«»]/g, '"').replace(/[–—]/g, '-').replace(/\s+/g, ' ').trim(); }
 
 function commandWords(subject, q) {
@@ -624,6 +635,43 @@ function verifyQuotes(answer, items) {
  return { kept, ok, bad, ratio: ok + bad ? bad / (ok + bad) : 0 };
 }
 
+/* ================= OFFICIAL MARK SCHEME PARSING (deterministic) ================= */
+function parseScheme(text) {
+ const s = String(text || '').replace(/\r/g, '').replace(/[–—]/g, '-'); const out = { max: null, aos: {}, levels: [], points: [], hasIndicative: /indicative|credit (?:any )?other|accept/i.test(s) };
+ const m = s.match(/\[\s*(\d{1,2})\s*marks?\s*\]/i) || s.match(/\(\s*(\d{1,2})\s*marks?\s*\)/i) || s.match(/(?:total|maximum)[^\d\n]{0,20}(\d{1,2})\s*marks?/i); if (m) out.max = +m[1];
+ let a; const aoRe = /AO\s*([1-4])\s*(?:=|:|-)?\s*\(?\s*(\d{1,2})\s*(?:marks?)?\)?/gi; while ((a = aoRe.exec(s))) { if (out.aos['AO' + a[1]] == null) out.aos['AO' + a[1]] = +a[2] }
+ const seen = {}; let l; const lvRe = /(?:^|\n)\s*(?:L(?:evel)?\s*)?([1-6])\s*[:.)]?\s+(\d{1,2})\s*-\s*(\d{1,2})\b/gi;
+ while ((l = lvRe.exec(s))) { const lv = +l[1], lo = +l[2], hi = +l[3]; if (lo <= hi && !seen[lv]) { seen[lv] = 1; out.levels.push({ level: lv, lo, hi }) } }
+ const lvRe2 = /Level\s*([1-6])\s*(?:\(|:|-)?\s*(\d{1,2})\s*-\s*(\d{1,2})/gi; while ((l = lvRe2.exec(s))) { const lv = +l[1]; if (!seen[lv]) { seen[lv] = 1; out.levels.push({ level: lv, lo: +l[2], hi: +l[3] }) } }
+ out.levels.sort((x, y) => x.level - y.level);
+ let p; const ptRe = /(?:^|\n)\s*(d?[MAB])(\d)\s*(ft)?\s*[:.\-)]?\s*(.*)/gi; while ((p = ptRe.exec(s))) out.points.push({ label: p[1].replace(/^d/i, 'd').toUpperCase().replace(/^D/, 'd') + p[2], value: +p[2], ft: !!p[3], text: p[4].trim() });
+ // AO values that clearly are not a split (e.g. "AO1 = 1" lines repeated) are kept as found; consumers check sums.
+ const aoSum = Object.values(out.aos).reduce((x, y) => x + y, 0); out.aoSum = aoSum;
+ out.levelsValid = out.levels.length >= 2 && out.levels[0].lo === 1 && out.levels.every((b, i) => i === 0 || b.lo === out.levels[i - 1].hi + 1) && out.levels.every((b, i) => b.level === i + 1);
+ out.pointsTotal = out.points.reduce((x, y) => x + y.value, 0);
+ return out;
+}
+/* Use the uploaded scheme's own structure where it is clear and consistent; never silently guess. */
+function adaptType(t, parsed, max) {
+ if (!parsed) return { t, applied: [] }; const applied = []; let tt = t;
+ if (t.mode === 'levels' && t.grids.length === 1 && parsed.levelsValid && parsed.levels[parsed.levels.length - 1].hi === t.max) {
+  const lv = parsed.levels.map(b => [b.lo, b.hi]); const same = JSON.stringify(lv) === JSON.stringify(t.grids[0].levels);
+  if (!same) { tt = Object.assign({}, t, { grids: [Object.assign({}, t.grids[0], { levels: lv })] }); applied.push(`Level bands taken from your mark scheme: ${parsed.levels.map(b => `L${b.level} ${b.lo}-${b.hi}`).join(', ')}.`) }
+ }
+ if (t.mode === 'levels' && t.grids.length === 1 && parsed.aoSum === t.max && Object.keys(parsed.aos).length > 1) {
+  const split = Object.keys(parsed.aos).sort().map(k => [k, parsed.aos[k]]); if (JSON.stringify(split) !== JSON.stringify(t.aoSplit || [])) { tt = Object.assign({}, tt, { aoSplit: split }); applied.push(`AO split taken from your mark scheme: ${split.map(a => a[0] + ' ' + a[1]).join(', ')}.`) }
+ }
+ return { t: tt, applied };
+}
+function schemeWarnings(t, parsed, max, types) {
+ const w = []; if (!parsed) return w; const qmax = max || t.max;
+ if (parsed.max && parsed.max !== qmax) { const alt = Object.entries(types || {}).filter(([, v]) => v.s === t.s && v.max === parsed.max).map(([k]) => k); w.push({ kind: 'max', msg: `This mark scheme is for a ${parsed.max}-mark question, but the question type is out of ${qmax}.`, alt }) }
+ if (t.mode === 'levels' && t.grids.length === 1 && parsed.levels.length && !parsed.levelsValid) w.push({ kind: 'levels', msg: 'Level bands in the mark scheme could not be read cleanly, so the standard bands are used.' });
+ if (t.mode === 'levels' && t.grids.length === 1 && parsed.levelsValid && parsed.levels[parsed.levels.length - 1].hi !== t.grids[0].max) w.push({ kind: 'levels', msg: `The mark scheme's top band ends at ${parsed.levels[parsed.levels.length - 1].hi}, not ${t.grids[0].max}.` });
+ if (t.mode === 'points' && parsed.points.length && parsed.pointsTotal !== qmax) w.push({ kind: 'points', msg: `The mark scheme's points add up to ${parsed.pointsTotal}, but the question is out of ${qmax}.` });
+ return w;
+}
+
 /* ================= VALIDATION (Step 10) ================= */
 function validate(t, R, answer) {
  const fixes = []; R = JSON.parse(JSON.stringify(R || {}));
@@ -647,6 +695,8 @@ function validate(t, R, answer) {
   pts = pts.map(p => { const v = Math.max(1, clamp(p.value == null ? 1 : p.value, 1, 20)); const aw = clamp(p.awarded, 0, v); if (+p.awarded !== aw) fixes.push(`${p.label}: awarded ${p.awarded} clamped to ${aw}.`); return Object.assign({}, p, { value: v, awarded: aw }); });
   // dependency rule: A and dM marks need the preceding M mark
   let lastM = null; pts.forEach(p => { const L = String(p.label).toUpperCase(); if (/^M/.test(L)) lastM = p; if (/^DM/.test(L) || /^A/.test(L)) { if (lastM && lastM.awarded === 0 && p.awarded > 0 && !p.ft) { fixes.push(`${p.label} withdrawn: depends on a method mark that was not awarded.`); p.awarded = 0; } } if (/^DM/.test(L)) lastM = p; });
+  // A double award is the same point (label + wording) credited twice for the same evidence; repeated labels such as two "A1: cao" lines for different steps are normal.
+  const seen = new Set(); pts.forEach(p => { const crit = norm(p.criterion || ''); const k = crit && norm(p.quote || '') ? [String(p.label).toUpperCase(), crit, norm(p.quote)].join('|') : ''; if (!k || !p.awarded) return; if (seen.has(k)) { fixes.push(`${p.label} withdrawn: the same marking point ("${p.criterion}") was credited twice.`); p.awarded = 0 } else seen.add(k) });
   const vSum = pts.reduce((s, p) => s + p.value, 0); if (pts.length && vSum !== max) fixes.push(`Scheme points total ${vSum}, question is out of ${max}.`);
   R.points = pts; R.total = clamp(pts.reduce((s, p) => s + p.awarded, 0), 0, max); R.max = max;
  }
@@ -670,14 +720,16 @@ function confidence(t, c) {
  // c: {final, primary, verifier, resolved, quoteRatio, words, ocr, hasScheme, bench:{n,mae,within1}, max}
  const max = c.max || t.max; const why = []; let p;
  const marks = [c.primary, c.verifier].filter(x => x != null);
- const spread = marks.length > 1 ? Math.abs(marks[0] - marks[1]) : null;
+ const spread = marks.length > 1 ? Math.abs(marks[0] - marks[1]) : null; if (spread == null && t.mode !== 'levels') {}
  if (t.mode === 'levels') {
   const g = t.grids[0]; const sameLevel = c.levelsAgree;
-  p = sameLevel ? 0.82 : 0.6; why.push(sameLevel ? 'Two independent markers put it in the same level' : 'The two markers disagreed on the level; a moderator resolved it');
+  if (c.verifier == null) { p = 0.55; why.push('Only one examiner\'s mark was available for this run, so it could not be cross-checked') }
+  else { p = sameLevel ? 0.82 : 0.6; why.push(sameLevel ? 'Two independent markers put it in the same level' : 'The two markers disagreed on the level; a moderator resolved it') }
   if (spread != null) { const bw = (g.levels[0][1] - g.levels[0][0] + 1); p -= Math.min(0.15, 0.05 * spread / Math.max(1, bw / 2)); why.push(`Marker totals: ${c.primary} and ${c.verifier} (difference ${spread})`); }
   if (t.grids.length === 1 && c.finalLevel > 0) { const [lo, hi] = g.levels[c.finalLevel - 1]; const edge = Math.min(c.final - lo, hi - c.final); if (edge === 0 && hi > lo) { p -= 0.06; why.push(`Mark ${c.final} sits on the edge of the Level ${c.finalLevel} band (${lo}-${hi})`); } }
  } else {
-  p = spread === 0 ? 0.85 : 0.62; why.push(spread === 0 ? 'Two independent markers gave identical point-by-point totals' : `Markers differed (${c.primary} vs ${c.verifier}); resolved by moderation`);
+  if (c.verifier == null) { p = 0.55; why.push('Only one examiner\'s mark was available for this run') } else
+  p = spread === 0 ? 0.85 : 0.62; if (c.verifier != null) why.push(spread === 0 ? 'Two independent markers gave identical point-by-point totals' : `Markers differed (${c.primary} vs ${c.verifier}); resolved by moderation`);
   if (!c.hasScheme) { p -= 0.15; why.push('No official mark scheme supplied: marked against a provisional scheme'); }
  }
  if (c.resolved) { p -= 0.05; }
@@ -814,7 +866,7 @@ MARKER B:
 ${brief(B)}
 
 Return ONLY JSON:
-{"analysis":"<which specific criteria were disputed and what the evidence shows>",${t.mode === 'levels' ? `"grids":[${t.grids.map(g => `{"key":"${g.key}","level":<int>,"mark":<int 0-${g.max}>,"reason":"<cite descriptor and evidence>"}`).join(',')}]` : `"points":[{"label":"<label>","value":<int>,"awarded":<int>,"ft":true|false,"reason":"<why>"}...]`},"sidedWith":"A"|"B"|"neither","note":"<one sentence for the student explaining the final decision>"}`;
+{"analysis":"<which specific criteria were disputed and what the evidence shows>",${t.mode === 'levels' ? `"grids":[${t.grids.map(g => `{"key":"${g.key}","level":<int>,"mark":<int 0-${g.max}>,"reason":"<cite descriptor and evidence>"}`).join(',')}]` : `"points":[{"label":"<label>","value":<int>,"awarded":<int>,"ft":true|false,"reason":"<why>"}...]`},"sidedWith":"A"|"B"|"neither","note":"<one sentence for the student explaining the final decision>","whyThisLevel":"<why the FINAL level/mark is right, citing the descriptor and evidence>","whyNotNext":"<what is missing for the next level or the marks withheld at the FINAL mark>","summary":"<3-4 sentences in examiner voice consistent with the FINAL mark>"}`;
 }
 function modelPrompt(t, ctx) {
  const isMaths = t.s === 'Maths', isSp = t.s === 'Spanish';
@@ -827,6 +879,15 @@ ${ctx.ind ? `\nINDICATIVE CONTENT / MARK SCHEME:\n${ctx.ind}\n` : ''}${ctx.schem
 QUESTION: ${ctx.q}
 ${ctx.src ? `MATERIAL:\n${ctx.src}\n` : ''}
 Return ONLY JSON: {"mark":<int>,"paras":[{"label":"<Introduction|Paragraph 1|...|Conclusion|Step 1...>","text":"<text>","why":"<which AO/descriptor or mark point this earns>"}],"keyMoves":["<3-4 techniques to copy>"]}`;
+}
+
+/* Merge a moderator's decision into Examiner 1's result so marks and explanations always agree. */
+function applyResolution(t, AR, res) {
+ const merged = Object.assign({}, AR, t.mode === 'levels'
+  ? { grids: AR.grids.map(g => { const x = (res.grids || []).find(y => y.key === g.key) || {}; return Object.assign({}, g, { level: x.level != null ? x.level : g.level, mark: x.mark != null ? x.mark : g.mark, placement: x.reason || g.placement }) }) }
+  : { points: (res.points && res.points.length) ? res.points.map((p, i) => { const ap = AR.points || []; const base = ap.length === res.points.length ? ap[i] : null; return Object.assign({}, base || {}, p) }) : AR.points });
+ const patch = {}; ['whyThisLevel', 'whyNotNext', 'summary'].forEach(k => { if (res[k]) patch[k] = res[k] });
+ return { merged, patch };
 }
 
 function indicativePrompt(t, ctx) {
@@ -842,7 +903,7 @@ ${isP ? `Write a point scheme totalling exactly ${ctx.max || t.max} marks, one p
 Return ONLY JSON: {"ind":"<the ${isP ? 'scheme' : 'indicative content'} as plain text, using line breaks>"}`;
 }
 
-return { ENGINE_VERSION, indicativePrompt, SUBJ, T, levelOf, clamp, words, paras, norm, commandWords, parseJSON, apportion, verifyQuotes, validate, disagreement, confidence, metrics, groupMetrics, consistency, regression, casEquivalent, casEvaluate, casSimplify, casDerivative, markerPrompt, resolverPrompt, modelPrompt, contextBlock };
+return { ENGINE_VERSION, indicativePrompt, applyResolution, parseScheme, adaptType, schemeWarnings, SUBJ, T, levelOf, clamp, words, paras, norm, commandWords, parseJSON, apportion, verifyQuotes, validate, disagreement, confidence, metrics, groupMetrics, consistency, regression, casEquivalent, casEvaluate, casSimplify, casDerivative, markerPrompt, resolverPrompt, modelPrompt, contextBlock };
 })();
 if (typeof module !== 'undefined') module.exports = SAE;
 
@@ -852,8 +913,9 @@ if (typeof module !== 'undefined') module.exports = SAE;
    Keys stay in this browser's localStorage and are sent only to the provider's own API. */
 const PROV = (() => {
  const LS = 'sm-ai';
- const get = () => { try { return JSON.parse(localStorage.getItem(LS)) || null } catch { return null } };
- const set = v => { try { v ? localStorage.setItem(LS, JSON.stringify(v)) : localStorage.removeItem(LS) } catch {} };
+ const get = () => { try { return JSON.parse(localStorage.getItem(LS) || sessionStorage.getItem(LS)) || null } catch { return null } };
+ /* remember=false keeps the key only until this browser tab closes (for shared computers) */
+ const set = (v, remember = true) => { try { localStorage.removeItem(LS); sessionStorage.removeItem(LS); if (v) (remember ? localStorage : sessionStorage).setItem(LS, JSON.stringify(v)) } catch {} };
  const NAMES = { openrouter: 'OpenRouter', anthropic: 'Anthropic API', openai: 'OpenAI API', chatgpt: 'ChatGPT plan' };
  let localP = null;
  const isLocal = () => localP || (localP = fetch('/api/local/ping', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => !!(j && j.saemark === 'local')).catch(() => false));
@@ -968,6 +1030,69 @@ const PROV = (() => {
   throw err('provider_error', 'Too many tool steps.');
  }
  return { get, set, NAMES, isLocal, chatgptStatus, chatgptLogout, listModels, defaultModel, startOpenRouter, finishOpenRouter, makeSampler, sampler: () => { const c = get(); return c && c.key && c.model ? makeSampler(c) : null } };
+})();
+
+/* saemark document extraction: typed text, Word, PDF (text or scanned) and photos.
+   Text is always put in front of the student to check before marking. */
+const EXTRACT = (() => {
+ const LIMIT_MB = 25, MAX_PDF_PAGES = 40, MAX_OCR_PAGES = 10, MAX_IMAGES = 10;
+ const CDN = { pdf: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js', pdfWorker: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js', mammoth: 'https://cdn.jsdelivr.net/npm/mammoth@1.13.1/mammoth.browser.min.js' };
+ const loaded = {};
+ const load = src => loaded[src] || (loaded[src] = new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => { delete loaded[src]; rej(new Error('Could not load the document reader. Check your connection.')) }; document.head.append(s) }));
+ const err = m => Object.assign(new Error(m), { code: 'extract' });
+ const kind = f => { const n = (f.name || '').toLowerCase(), t = f.type || '';
+  if (t.startsWith('image/') || /\.(png|jpe?g|gif|webp|heic)$/.test(n)) return 'image';
+  if (t === 'application/pdf' || n.endsWith('.pdf')) return 'pdf';
+  if (/officedocument\.wordprocessingml/.test(t) || n.endsWith('.docx')) return 'docx';
+  if (t.startsWith('text/') || /\.(txt|md|rtf)$/.test(n)) return 'text';
+  if (n.endsWith('.doc')) return 'doc'; return 'other' };
+ const PROMPTS = {
+  answer: `Transcribe this handwritten or printed exam answer exactly as written, keeping the student's own words, spelling, accents and paragraph breaks (blank line between paragraphs). Do not correct errors or add anything. Write maths in plain text (x^2, sqrt(), integral from a to b of ...), one step per line. Describe any diagram in one bracketed line, e.g. [Diagram: supply and demand, supply shifts left, new equilibrium at higher price, axes labelled P and Q]. Mark any word you cannot read as [?]. Output only the transcription.`,
+  question: `Transcribe the exam question(s) on this page exactly, including the mark allocation in brackets, any extracts, sources or scenario text, and question numbers. Output only the transcription.`,
+  scheme: `Transcribe this mark scheme page exactly, keeping its structure: question numbers, mark allocations, "Marks for this question: AO1 = ..." lines, level tables (one line per level, e.g. "4 13-16 descriptor..."), marking points such as M1/A1/B1 one per line, and indicative content. Output only the transcription.`
+ };
+ async function ocr(blobs, purpose, getS) {
+  const s = await getS(); if (!s) throw err('Reading photos needs an AI connection (Connect AI) or saemark open in Claude.');
+  try { const lim = await s.limits?.(); if (lim && !lim.images) throw err('Reading photos isn\'t available here.') } catch (e) { if (e.code === 'extract') throw e }
+  const parts = []; for (let i = 0; i < blobs.length; i += 4) { const r = await s(PROMPTS[purpose] + (blobs.length > 4 ? ` These are pages ${i + 1}-${Math.min(i + 4, blobs.length)} of ${blobs.length}, in order.` : ''), { images: blobs.slice(i, i + 4), modelTier: 'default', cache: false }); parts.push(String(r.text || '').trim()) }
+  return parts.join('\n\n');
+ }
+ async function pdfText(buf) {
+  await load(CDN.pdfWorker); await load(CDN.pdf); const lib = window.pdfjsLib; if (!lib) throw err('PDF reader failed to start.');
+  lib.GlobalWorkerOptions.workerSrc = CDN.pdfWorker;
+  const doc = await lib.getDocument({ data: buf, isEvalSupported: false }).promise; const n = Math.min(doc.numPages, MAX_PDF_PAGES); const pages = [];
+  for (let i = 1; i <= n; i++) { const pg = await doc.getPage(i); const tc = await pg.getTextContent(); let out = '', lastY = null, lastH = 12;
+   for (const it of tc.items) { if (!('str' in it)) continue; const y = it.transform[5], h = Math.abs(it.transform[3]) || lastH;
+    if (lastY != null && Math.abs(y - lastY) > 1) out += Math.abs(lastY - y) > h * 1.8 ? '\n\n' : '\n'; else if (out && !/\s$/.test(out) && it.str && !/^\s/.test(it.str)) out += ' ';
+    out += it.str; lastY = y; lastH = h; if (it.hasEOL) { lastY = y } }
+   pages.push(out.trim()) }
+  return { doc, pages, total: doc.numPages };
+ }
+ async function pdfImages(doc, n) { const blobs = []; for (let i = 1; i <= n; i++) { const pg = await doc.getPage(i); const vp = pg.getViewport({ scale: 2 }); const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height; await pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise; blobs.push(await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85))) } return blobs }
+ async function extract(files, { purpose = 'answer', getS, onStatus = () => {} } = {}) {
+  files = [...files]; if (!files.length) throw err('No file chosen.');
+  const warnings = []; const images = []; const texts = []; let method = [];
+  for (const f of files) { if (f.size > LIMIT_MB * 1048576) throw err(`${f.name} is larger than ${LIMIT_MB} MB.`);
+   const k = kind(f);
+   if (k === 'doc') throw err(`${f.name} is an old .doc file. Save it as .docx or PDF and try again.`);
+   if (k === 'other') throw err(`${f.name} isn't a supported file. Use a PDF, Word (.docx), text file or photo.`);
+   if (k === 'image') { images.push(f); continue }
+   if (k === 'text') { texts.push(await f.text()); method.push('text'); continue }
+   if (k === 'docx') { onStatus('Reading the Word document…'); await load(CDN.mammoth); const r = await window.mammoth.extractRawText({ arrayBuffer: await f.arrayBuffer() }); texts.push(r.value.replace(/\n{3,}/g, '\n\n')); method.push('word'); continue }
+   if (k === 'pdf') { onStatus('Reading the PDF…'); const { doc, pages, total } = await pdfText(await f.arrayBuffer());
+    if (total > MAX_PDF_PAGES) warnings.push(`Only the first ${MAX_PDF_PAGES} of ${total} pages were read.`);
+    const chars = pages.join('').replace(/\s/g, '').length;
+    if (chars >= 40 * pages.length) { texts.push(pages.join('\n\n')); method.push('pdf text'); const thin = pages.map((p, i) => p.replace(/\s/g, '').length < 20 ? i + 1 : 0).filter(Boolean); if (thin.length) warnings.push(`Page${thin.length > 1 ? 's' : ''} ${thin.join(', ')} had little or no text (possibly handwriting or a diagram). Check nothing is missing.`) }
+    else { const n = Math.min(total, MAX_OCR_PAGES); if (total > MAX_OCR_PAGES) warnings.push(`This looks like a scanned PDF; only the first ${MAX_OCR_PAGES} pages were read.`); onStatus(`Scanned PDF: reading ${n} page${n > 1 ? 's' : ''}…`); images.push(...await pdfImages(doc, n)); method.push('scanned pdf') }
+   } }
+  if (images.length > MAX_IMAGES) { warnings.push(`Only the first ${MAX_IMAGES} images were read.`); images.length = MAX_IMAGES }
+  if (images.length) { onStatus(`Reading ${images.length} image${images.length > 1 ? 's' : ''}…`); texts.push(await ocr(images, purpose, getS)); if (!method.includes('scanned pdf')) method.push('photo') }
+  const text = texts.join('\n\n').replace(/ /g, ' ').trim();
+  if (!text) throw err('No text could be found in that file.');
+  const unclear = (text.match(/\[\?\]/g) || []).length; if (unclear) warnings.push(`${unclear} word${unclear > 1 ? 's' : ''} could not be read and ${unclear > 1 ? 'are' : 'is'} marked [?].`);
+  return { text, method, warnings, usedAI: images.length > 0 };
+ }
+ return { extract, kind, CDN };
 })();
 
 /* saemark question bank. Questions are written in the exam boards' styles (not real past-paper questions).
@@ -1146,7 +1271,7 @@ const SUBJECTS=[['History','AQA','#6c2bd9'],['Politics','Edexcel','#ff7a1a'],['P
 const DEF_TYPE={History:'H25',Politics:'P30',Psychology:'PS16',Business:'BA25',Economics:'EA25',Spanish:'SP40',Maths:'MQ'};
 
 /* ---------- State ---------- */
-let cur=null,last=null,subj='History',topic='All',status='all',modelFrom='ans',att=[];
+let cur=null,last=null,subj='History',topic='All',status='all',board='All',modelFrom='ans',att=[];
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}};
 let hist=store.get('sm-hist',[]),mine=store.get('sm-mine',[]),bench=store.get('sm-bench',[]),runs=store.get('sm-bench-runs',[]);
 const inClaude=()=>!!window.claude?.use;
@@ -1165,7 +1290,10 @@ const hasModel=q=>{try{return!!localStorage.getItem('sm-model-'+q)}catch{return 
 function renderPick(){
  const DM=doneMap();
  $('#subj').innerHTML=SUBJECTS.map(([s,b,c])=>`<button class="chip ${s===subj?'on':''}" data-s="${s}"><i style="background:${c}"></i>${s} · ${b}</button>`).join('');
- const qs=allQs().filter(q=>q.s===subj);
+ const boards=[...new Set(allQs().filter(q=>q.s===subj).map(q=>T[q.t].board))];
+ if(!boards.includes(board))board='All';$('#boards').hidden=boards.length<2;
+ $('#boards').innerHTML=['All',...boards].map(b=>`<button class="${b===board?'on':''}" data-b="${esc(b)}">${b==='All'?'All boards':esc(b)}</button>`).join('');
+ const qs=allQs().filter(q=>q.s===subj&&(board==='All'||T[q.t].board===board));
  const groups=[...new Set(qs.map(q=>q.g||'Other'))];
  if(topic!=='All'&&!groups.includes(topic))topic='All';
  $('#topics').innerHTML=['All',...groups].map(g=>`<button role="tab" aria-selected="${g===topic}" class="${g===topic?'on':''}" data-g="${esc(g)}">${esc(g)}<b>${g==='All'?qs.length:qs.filter(q=>(q.g||'Other')===g).length}</b></button>`).join('');
@@ -1180,7 +1308,8 @@ function renderPick(){
  $('#qlist').innerHTML=html;
  $('#topicList').innerHTML=[...new Set(allQs().filter(q=>q.s===subj).map(q=>q.g))].map(g=>`<option value="${esc(g)}">`).join('');
 }
-$('#subj').onclick=e=>{const b=e.target.closest('.chip');if(b){subj=b.dataset.s;topic='All';renderPick()}};
+$('#subj').onclick=e=>{const b=e.target.closest('.chip');if(b){subj=b.dataset.s;topic='All';board='All';renderPick()}};
+$('#boards').onclick=e=>{const b=e.target.closest('button');if(b){board=b.dataset.b;topic='All';renderPick()}};
 $('#status').onclick=e=>{const b=e.target.closest('button');if(b){status=b.dataset.v;renderPick()}};
 $('#topics').onclick=e=>{const b=e.target.closest('button');if(b){topic=b.dataset.g;renderPick()}};
 $('#qlist').onclick=e=>{
@@ -1214,7 +1343,7 @@ async function renderGPT(){const box=$('#gptOpt');const local=await PROV.isLocal
 async function useChatGPT(msg){const m=$('#aiMsg');m.textContent='Loading your ChatGPT models…';try{const ids=await PROV.listModels({p:'chatgpt'});const model=PROV.defaultModel('chatgpt',ids);if(!model)throw new Error('No models are available on this ChatGPT account.');PROV.set({p:'chatgpt',key:'local',model});m.textContent=`${msg} Model: ${model}.`;renderAI();fillModels();renderGPT()}catch(e){m.textContent=e.message}}
 function openConnect(msg){$('#aiMsg').textContent=msg||'';$('#connect').hidden=false;renderAI();fillModels();renderGPT()}
 async function connectKey(p,key){const m=$('#aiMsg');key=key.trim();if(!key){m.textContent='Paste a key first.';return}m.textContent='Checking your key…';
- try{const cfg={p,key};const ids=await PROV.listModels(cfg);cfg.model=PROV.defaultModel(p,ids);if(!cfg.model)throw new Error('No suitable models found on this account.');PROV.set(cfg);m.textContent=`Connected. Using ${cfg.model}.`;$('#anKey').value='';$('#oaKey').value='';$('#orKey').value='';renderAI();fillModels()}
+ try{const cfg={p,key};const ids=await PROV.listModels(cfg);cfg.model=PROV.defaultModel(p,ids);if(!cfg.model)throw new Error('No suitable models found on this account.');PROV.set(cfg,$('#remember').checked);m.textContent=`Connected. Using ${cfg.model}.`;$('#anKey').value='';$('#oaKey').value='';$('#orKey').value='';renderAI();fillModels()}
  catch(e){m.textContent=e.message||'That key didn\'t work.'}}
 $('#aiChip').onclick=()=>openConnect();
 $('#orBtn').onclick=()=>{$('#aiMsg').textContent='Opening OpenRouter…';PROV.startOpenRouter()};
@@ -1222,7 +1351,7 @@ $('#anSave').onclick=()=>connectKey('anthropic',$('#anKey').value);
 $('#orSave').onclick=()=>connectKey('openrouter',$('#orKey').value);
 if(isIOS&&standalone)$('#orNote').textContent='On the Home Screen app, OpenRouter sign-in may finish in Safari instead. If it does, paste an OpenRouter key here:';
 $('#oaSave').onclick=()=>connectKey('openai',$('#oaKey').value);
-$('#aiModel').onchange=()=>{const c=PROV.get();if(c){c.model=$('#aiModel').value;PROV.set(c);renderAI();$('#aiMsg').textContent=`Using ${c.model}.`}};
+$('#aiModel').onchange=()=>{const c=PROV.get();if(c){c.model=$('#aiModel').value;let rem=true;try{rem=!!localStorage.getItem('sm-ai')}catch{}PROV.set(c,rem);renderAI();$('#aiMsg').textContent=`Using ${c.model}.`}};
 $('#aiDisconnect').onclick=()=>{const c=PROV.get();if(c&&c.p==='chatgpt')PROV.chatgptLogout().then(renderGPT);PROV.set(null);$('#aiMsg').textContent='Disconnected. Your key was removed from this browser.';renderAI()};
 $('#aiClose').onclick=()=>{$('#connect').hidden=true};
 $('#dlClose').onclick=()=>{$('#dl').hidden=true};
@@ -1255,7 +1384,7 @@ function openQ(q){
  if(q.custom){$('#ctype').value=q.t;$('#cq').value='';$('#ctopic').value=q.g||'';$('#saveMsg').textContent=''}
  $('#essay').value=store.get('sm-draft-'+(q.custom?'c':q.q),'');
  $('#src').value=store.get('sm-src-'+q.q,'')||q.srcText||'';
- $('#scheme').value=store.get('sm-scheme-'+q.q,'');$('#ownScheme').open=!!$('#scheme').value;$('#msBox').open=false;
+ $('#scheme').value=store.get('sm-scheme-'+q.q,'');$('#ownScheme').open=!!$('#scheme').value;$('#msBox').open=false;$('#reviewNote').hidden=true;$('#schemeInfo').innerHTML='';$('#msOwnTag').hidden=!$('#scheme').value;setTimeout(schemeChanged);
  $('#qnum').value='';$('#cmax').value=q.max||'';att=[];renderAtt();cur.ocr=false;
  syncQ();count();show('ans');
 }
@@ -1300,21 +1429,27 @@ $('#att').onchange=e=>addAtt([...e.target.files]);
 const ad=$('#attDrop');ad.ondragover=e=>{e.preventDefault();ad.classList.add('over')};ad.ondragleave=()=>ad.classList.remove('over');ad.ondrop=e=>{e.preventDefault();ad.classList.remove('over');addAtt([...e.dataTransfer.files])};
 $('#attClear').onclick=()=>{att=[];renderAtt()};
 
-/* ---------- Photo transcription ---------- */
+/* ---------- Uploads: answer, question, mark scheme ---------- */
+function showReview(res){const n=$('#reviewNote');const how={text:'a text file',word:'a Word document','pdf text':'the PDF\'s text','scanned pdf':'a scanned PDF (read by AI)',photo:'photos (read by AI)'};
+ n.innerHTML=`<b>Check this before marking.</b> Read from ${esc(res.method.map(m=>how[m]||m).join(' and '))}. Make sure the text below matches your answer word for word${res.usedAI?', especially names, dates and numbers':''}.`+(res.warnings.length?`<ul style="margin:6px 0 0;padding-left:18px">${res.warnings.map(w=>`<li>${esc(w)}</li>`).join('')}</ul>`:'');n.hidden=false}
+async function uploadTo(files,purpose,msgEl,apply){files=[...files];if(!files.length)return;msgEl.textContent='Reading…';
+ try{const res=await EXTRACT.extract(files,{purpose,getS,onStatus:m=>msgEl.textContent=m});apply(res);msgEl.textContent=`Done${res.warnings.length?' (see notes)':''}. Check the text.`;return res}
+ catch(e){msgEl.textContent=e.code==='rate_limited'?'Too many requests just now. Try again in a minute.':(e.message||'Couldn\'t read that file.');if(/Connect AI/.test(e.message||'')&&!inClaude())openConnect('Connect an AI to read photos and scanned pages.')}}
+async function ocr(files){await uploadTo(files,'answer',$('#ocrMsg'),res=>{const ta=$('#essay');ta.value=(ta.value.trim()?ta.value.trim()+'\n\n':'')+res.text;count();cur.ocr=cur.ocr||res.usedAI;showReview(res)})}
 const drop=$('#drop');
 drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')};drop.ondragleave=()=>drop.classList.remove('over');
-drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');ocr([...e.dataTransfer.files])};
-$('#photo').onchange=e=>ocr([...e.target.files]);
-async function ocr(files){
- files=files.filter(f=>f.type.startsWith('image/'));if(!files.length)return;
- const s=await getS();const m=$('#ocrMsg');
- if(!s){m.textContent='Photo reading needs this page opened in Claude.';return}
- try{const lim=await s.limits?.();if(lim&&!lim.images){m.textContent='Photo reading isn\'t available here.';return}}catch{}
- m.textContent='Reading your handwriting…';
- try{const r=await s(`Transcribe this handwritten exam answer exactly as written, keeping the student's own words, spelling, accents and paragraph breaks (blank line between paragraphs). Do not correct errors. Write maths in plain text (x^2, sqrt(), integral from a to b). Mark any illegible word as [?]. Output only the transcription.`,{images:files,modelTier:'default',cache:false});
-  const ta=$('#essay');ta.value=(ta.value.trim()?ta.value.trim()+'\n\n':'')+r.text.trim();count();cur.ocr=true;m.textContent='Done. Check the text for misreads before marking.';
- }catch(e){m.textContent=e.code==='rate_limited'?'Too many requests just now. Try again in a minute.':'Couldn\'t read the photo: '+(e.message||'error')}
-}
+drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');ocr(e.dataTransfer.files)};
+$('#photo').onchange=e=>{ocr(e.target.files);e.target.value=''};
+$('#qFile').onchange=e=>{uploadTo(e.target.files,'question',$('#qMsg'),res=>{$('#cq').value=res.text;renderScheme()});e.target.value=''};
+$('#sFile').onchange=e=>{uploadTo(e.target.files,'scheme',$('#sMsg'),res=>{$('#scheme').value=res.text;schemeChanged()});e.target.value=''};
+function schemeChanged(){const v=$('#scheme').value.trim(),q=cur.custom?$('#cq').value.trim():cur.q;if(q)store.set('sm-scheme-'+q,v);$('#msOwnTag').hidden=!v;
+ const box=$('#schemeInfo');if(!v){box.innerHTML='';return}const tk=curType(),t=T[tk],p=SAE.parseScheme(v);
+ const bits=[];if(p.max)bits.push(`${p.max} marks`);if(Object.keys(p.aos).length)bits.push(Object.entries(p.aos).map(([k,n])=>k+' '+n).join(', '));if(p.levels.length)bits.push(`${p.levels.length} levels (${p.levels.map(b=>`L${b.level} ${b.lo}-${b.hi}`).join(', ')})`);if(p.points.length)bits.push(`${p.points.length} marking points (${p.pointsTotal} marks)`);
+ const ws=SAE.schemeWarnings(t,p,curMax(),T);const ad=SAE.adaptType(t,p);
+ box.innerHTML=`<p style="margin:0">${bits.length?'Found in your mark scheme: '+esc(bits.join(' · ')):'No mark totals or level bands found; it will be used as indicative content.'}</p>`+ad.applied.map(x=>`<p style="margin:4px 0 0;color:var(--good)">${esc(x)}</p>`).join('')+
+  ws.map(w=>`<p style="margin:4px 0 0;color:var(--bad);font-weight:600">${esc(w.msg)}${w.alt&&w.alt.length&&cur.custom?` <button class="btn" data-alt="${w.alt[0]}" style="min-height:32px">Switch to ${esc(T[w.alt[0]].board)} ${esc(T[w.alt[0]].name)}</button>`:''}</p>`).join('');
+ box.querySelectorAll('[data-alt]').forEach(b=>b.onclick=()=>{$('#ctype').value=b.dataset.alt;syncQ();schemeChanged()})}
+$('#scheme').oninput=schemeChanged;
 
 /* ---------- CAS tools for maths (mathjs loaded on demand) ---------- */
 let mathP=null;
@@ -1338,34 +1473,41 @@ async function ask(s,prompt,opts,retry=true){
 }
 async function runPipeline(job,onStep=()=>{}){
  // job: {tk,q,qnum,answer,src,scheme,images,peace,max,ocr}
- const t=T[job.tk],s=await getS();if(!s)throw Object.assign(new Error(inClaude()?'Marking isn\'t available here.':'Connect your AI first (top right).'),{code:'no_claude'});
+ const t0=T[job.tk],s=await getS();
+ const parsed=job.scheme?SAE.parseScheme(job.scheme):null;const ad=SAE.adaptType(t0,parsed);const t=ad.t;
+ const schemeNotes=[...ad.applied,...SAE.schemeWarnings(t0,parsed,job.max,T).map(w=>w.msg)];if(!s)throw Object.assign(new Error(inClaude()?'Marking isn\'t available here.':'Connect your AI first (top right).'),{code:'no_claude'});
  onStep(1);
  let ind=null;try{ind=await getInd(t,job.q,job.src,job.max)}catch{}
  const ctx={q:job.q,qnum:job.qnum,answer:job.answer,src:job.src,scheme:job.scheme,ind:ind?.text,indSource:ind?.source,peace:job.peace,images:(job.images||[]).length,max:job.max};
  const tools=t.s==='Maths'?await casTools():undefined;
  const base={modelTier:'complex',cache:false};if(job.images?.length)base.images=job.images;if(tools)base.tools=tools;
- const [pa,pb]=await Promise.allSettled([ask(s,SAE.markerPrompt(t,ctx,'primary'),base),ask(s,SAE.markerPrompt(t,ctx,'verifier'),base)]);
- if(pa.status!=='fulfilled'){if(pb.status!=='fulfilled')throw pa.reason;}
+ let [pa,pb]=await Promise.allSettled([ask(s,SAE.markerPrompt(t,ctx,'primary'),base),ask(s,SAE.markerPrompt(t,ctx,'verifier'),base)]);
+ const fatal=e=>['no_claude','not_granted','no_credits'].includes(e?.code);
+ if(pa.status!=='fulfilled'&&!fatal(pa.reason)){ // Examiner 1 writes the feedback, so retry it once rather than show marks without explanations
+  pa=await ask(s,SAE.markerPrompt(t,ctx,'primary'),base).then(v=>({status:'fulfilled',value:v}),e=>({status:'rejected',reason:e}))}
+ if(pa.status!=='fulfilled'&&pb.status!=='fulfilled')throw pa.reason;
  onStep(2);
  const A=pa.status==='fulfilled'?SAE.validate(t,Object.assign({},pa.value,{maxUsed:job.max}),job.answer):null;
  const B=pb.status==='fulfilled'?SAE.validate(t,Object.assign({},pb.value,{maxUsed:job.max}),job.answer):null;
  const P=A||B;  // feedback source
  const mod={primary:A?.R.total??null,verifier:B?.R.total??null,primaryLevels:A?.R.grids?.map(g=>g.level),verifierLevels:B?.R.grids?.map(g=>g.level),resolved:false};
- let final=P,fixes=[...P.fixes];
+ let final=P,fixes=[...schemeNotes,...P.fixes],patch={},fbNote='';
+ if(!A)fbNote='Examiner 1 could not finish, so this mark comes from the second examiner and detailed feedback is limited. Mark again for full feedback.';
  if(A&&B){const d=SAE.disagreement(t,A.R,B.R);mod.reasons=d.reasons;
   if(d.needs){onStep(3);
    try{const res=await ask(s,SAE.resolverPrompt(t,ctx,A.R,B.R,d.reasons),base);
-    const merged=Object.assign({},A.R,t.mode==='levels'?{grids:A.R.grids.map(g=>Object.assign({},g,(res.grids||[]).find(x=>x.key===g.key)||{}))}:{points:res.points?.length?res.points:A.R.points},{maxUsed:job.max});
-    final=SAE.validate(t,merged,job.answer);fixes=[...fixes,...final.fixes.filter(f=>!fixes.includes(f))];
+    const ap=SAE.applyResolution(t,A.R,res);final=SAE.validate(t,Object.assign(ap.merged,{maxUsed:job.max}),job.answer);patch=ap.patch;
+    fixes=[...fixes,...final.fixes.filter(f=>!fixes.includes(f))];
     mod.resolved=true;mod.sidedWith=res.sidedWith;mod.note=res.note;mod.analysis=res.analysis;
    }catch(e){mod.resolveError=e.message||'Moderation failed';const lower=A.R.total<=B.R.total?A:B;final=lower;mod.note='Moderation failed, so the lower of the two marks is shown.'}
   }
  }else mod.note=A?'Second marker unavailable for this run.':'Primary marker failed; showing the second marker\'s result.';
  onStep(4);
+ if(A&&final.R.total!==A.R.total&&!patch.whyThisLevel)fbNote=`The detailed comments below were written by Examiner 1, who gave ${A.R.total}. The final, moderated mark is ${final.R.total}.`;
  const R=final.R,levelsAgree=!!(A&&B&&t.mode==='levels'&&A.R.grids.every((g,i)=>g.level===B.R.grids[i].level));
  const bt=benchFor(job.tk);
- const conf=SAE.confidence(t,{final:R.total,finalLevel:R.grids?.[0]?.level,primary:mod.primary??R.total,verifier:mod.verifier??R.total,levelsAgree:t.mode==='levels'?levelsAgree:undefined,resolved:mod.resolved,quoteRatio:job.textless?0:(A||B).quoteStats.ratio,words:SAE.words(job.answer),ocr:job.ocr,hasScheme:!!job.scheme||(t.mode==='points'&&ind?.source==='built into saemark'),bench:bt,max:job.max});
- return{v:2,engine:SAE.ENGINE_VERSION,R,feedback:(A||B).R,fixes,mod,conf,max:job.max,schemeUsed:job.scheme?'your official mark scheme':ind?ind.source:'generic level descriptors only'};
+ const conf=SAE.confidence(t,{final:R.total,finalLevel:R.grids?.[0]?.level,primary:mod.primary??mod.verifier,verifier:mod.verifier,levelsAgree:t.mode==='levels'?levelsAgree:undefined,resolved:mod.resolved,quoteRatio:job.textless?0:(A||B).quoteStats.ratio,words:SAE.words(job.answer),ocr:job.ocr,hasScheme:!!job.scheme||(t.mode==='points'&&ind?.source==='built into saemark'),bench:bt,max:job.max});
+ return{v:2,engine:SAE.ENGINE_VERSION,R,feedback:Object.assign({},(A||B).R,patch),fbNote,fixes,mod,conf,max:job.max,schemeUsed:job.scheme?'your official mark scheme':ind?ind.source:'generic level descriptors only'};
 }
 function levelText(t,R){if(t.mode!=='levels')return'Point-marked';return t.grids.length===1?`Level ${R.grids[0].level}`:R.grids.map(g=>`${g.label.split(' ')[0]} L${g.level}`).join(' · ')}
 function benchFor(tk){const run=runs[runs.length-1];if(!run)return null;const rows=run.rows.filter(r=>r.t===tk);if(rows.length<1)return null;const m=SAE.metrics(rows);return{n:m.n,mae:m.mae,within1:m.within1}}
@@ -1376,20 +1518,26 @@ $('#markBtn').onclick=async()=>{
  if(!q)return fail('Add the question first.');
  if(!answer&&!att.length)return fail('Write an answer first.');
  if(!inClaude()&&!PROV.sampler()){openConnect('Connect an AI to mark your answer.');return}
+ const unclear=(answer.match(/\[\?\]/g)||[]).length;
+ if(unclear&&cur.unclearOk!==answer){cur.unclearOk=answer;return fail(`${unclear} word${unclear>1?'s are':' is'} marked [?] because ${unclear>1?'they':'it'} couldn't be read. Fix ${unclear>1?'them':'it'} in the box, or press Mark my answer again to mark it as it is.`)}
+ const cfgNow=PROV.get();const ckey=hashKey([tk,q,answer,src,scheme,curMax(),att.length,inClaude()?'claude':(cfgNow?.p+':'+cfgNow?.model)].join('\u0001'));
+ const prev=!cur.force&&hist.find(h=>h.data&&h.data.ckey===ckey);cur.force=false;
+ if(prev){renderRes(prev.data);$('#rFbNote').hidden=false;$('#rFbNote').innerHTML=`You had this exact answer marked on ${esc(prev.date)}, so this is that result and no new AI requests were made. <button class="btn" id="remark" style="min-height:34px;margin-left:6px">Mark again</button>`;$('#remark').onclick=()=>{cur.force=true;show('ans');$('#markBtn').click()};show('res');return}
  if(t.src&&!t.srcOptional&&src.length<20)return fail(`Paste the ${t.src.toLowerCase()} so the marker can judge your use of it.`);
- if(t.src)store.set('sm-src-'+q,src);if(scheme)store.set('sm-scheme-'+q,scheme);
+ if(t.src)store.set('sm-src-'+q,src);store.set('sm-scheme-'+q,scheme);
  const steps=['Identifying the question and loading its mark scheme','Two independent examiners marking from the evidence','Comparing marks','Principal examiner moderating the disagreement','Validating marks and working out confidence'];
  const st=$('#steps');const set=i=>{st.innerHTML=steps.map((x,j)=>`<li class="${j<i?'done':j===i?'now':''}">${j<i?'✓ ':''}${esc(x)}</li>`).join('')};
  set(1);show('load');
  try{
   const out=await runPipeline({tk,q,qnum:$('#qnum').value.trim(),answer:answer||'(answer supplied as images)',textless:!answer,src,scheme,images:att,peace:$('#peace').checked,max:curMax(),ocr:!!cur.ocr},set);
-  last=Object.assign(out,{id:Date.now(),date:new Date().toLocaleDateString('en-GB'),q,t:tk,qnum:$('#qnum').value.trim(),essay:answer,src,scheme});
+  last=Object.assign(out,{ckey,id:Date.now(),date:new Date().toLocaleDateString('en-GB'),q,t:tk,qnum:$('#qnum').value.trim(),essay:answer,src,scheme});
   hist.unshift({id:last.id,date:last.date,q,t:tk,mark:out.R.total,max:out.max,level:levelText(t,out.R),conf:out.conf.pct,teacher:null,data:last});hist=hist.slice(0,60);
   if(!store.set('sm-hist',hist)){hist.forEach((h,i)=>{if(i>10)delete h.data});store.set('sm-hist',hist)}
   renderRes(last);renderPick();show('res');
  }catch(e){fail(e.code==='not_granted'?'Marking was not allowed. Allow Claude access and try again.':e.code==='rate_limited'?'Too many requests right now. Wait a minute and try again.':'Marking failed: '+(e.message||'try again'));show('ans')}
 };
 
+function hashKey(s){let h=0x811c9dc5;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return(h>>>0).toString(36)+':'+s.length}
 /* ---------- Results ---------- */
 function legacy(d){ // marks saved by the previous version
  if(d.v===2)return d;const t=T[d.t]||T.H25,R0=d.R||{};
@@ -1419,7 +1567,7 @@ function renderRes(d){
  $('#rPtsCard').hidden=t.mode!=='points';
  if(t.mode==='points'){$('#rPts').innerHTML=(R.points||[]).map(p=>`<tr><td><b>${esc(p.label)}</b>${p.ft?' ft':''}</td><td>${esc(p.criterion||'')}</td><td>${p.quote?`<q>${esc(p.quote)}</q><br>`:''}<span class="muted">${esc(p.reason||'')}</span></td><td class="${p.awarded?'aw':'no'}">${p.awarded}/${p.value}</td></tr>`).join('');
   $('#rRef').textContent=(F.provisionalScheme?'No official scheme was supplied, so this was marked against a provisional scheme. ':'')+(F.referenceAnswer?`Reference answer: ${F.referenceAnswer}`:'')}
- $('#rSum').textContent=F.summary||'';
+ $('#rSum').textContent=F.summary||'';$('#rFbNote').hidden=!d.fbNote;$('#rFbNote').textContent=d.fbNote||'';
  $('#rWhyH').textContent=t.mode==='levels'?'Why this level':'Why this mark';
  $('#rWhyLevel').textContent=F.whyThisLevel||'';$('#rWhyNot').textContent=F.whyNotNext||'';
  const li=a=>(a||[]).filter(Boolean).map(x=>`<li>${esc(x)}</li>`).join('')||'<li class="muted">None listed</li>';
@@ -1456,6 +1604,7 @@ addEventListener('scroll',hidePop,{passive:true});
 document.addEventListener('click',e=>{if(!e.target.closest('mark')&&!e.target.closest('.pop'))hidePop()});
 $('#back2').onclick=()=>{if(last){const q=allQs().find(x=>x.q===last.q);cur=q?{...q}:{s:subjOf(last.t),t:last.t,q:'',custom:true};$('#customBox').hidden=!cur.custom;if(cur.custom){$('#ctype').value=last.t;$('#cq').value=last.q}syncQ();$('#essay').value=last.essay;$('#src').value=last.src||'';$('#scheme').value=last.scheme||'';$('#qnum').value=last.qnum||'';count()}show('ans')};
 $('#again').onclick=()=>show('pick');
+$('#nextQ').onclick=()=>{const list=allQs().filter(x=>x.s===subjOf(last?.t||'H25'));const i=list.findIndex(x=>x.q===last?.q);const nx=list[i+1]||list.find(x=>x.q!==last?.q);if(nx)openQ({...nx,custom:false});else show('pick')};
 $('#copyFb').onclick=async e=>{if(!last)return;const t=T[last.t],F=last.feedback||{};const txt=`${last.q}\n\nMark: ${last.R.total}/${last.max} (${levelText(t,last.R)}) · confidence ${last.conf.pct}%\n\n${F.summary||''}\n\nWhy this level: ${F.whyThisLevel||''}\nWhy not higher: ${F.whyNotNext||''}\n\nTo improve:\n- ${(F.next||[]).join('\n- ')}`;try{await navigator.clipboard.writeText(txt);e.target.textContent='Copied'}catch{e.target.textContent='Copy blocked'}setTimeout(()=>e.target.textContent='Copy feedback',1500)};
 
 /* ---------- Model answers ---------- */
@@ -1504,6 +1653,8 @@ $('#calF').onsubmit=e=>{e.preventDefault();if(!last)return;const max=last.max,v=
 function renderHist(){
  $('#hist').innerHTML=hist.map(h=>`<tr data-id="${h.id}"><td>${esc(h.date)}</td><td><span class="tag" style="margin-right:6px">${esc(subjOf(h.t))}</span>${esc(h.q.length>90?h.q.slice(0,90)+'…':h.q)}</td><td class="n">${h.mark}/${h.max||T[h.t]?.max}</td><td>${esc(typeof h.level==='number'?'Level '+h.level:h.level)}</td><td class="n">${h.conf}%</td><td class="n">${h.teacher??''}</td></tr>`).join('');
  $('#histEmpty').hidden=hist.length>0;
+ const by={};hist.forEach(h=>{const s=subjOf(h.t),mx=h.max||T[h.t]?.max||1;(by[s]=by[s]||[]).push(h.mark/mx)});
+ $('#histSum').innerHTML=Object.entries(by).map(([s,v])=>`<div><b>${Math.round(v.reduce((x,y)=>x+y,0)/v.length*100)}%</b><span>${esc(s)} average · ${v.length} answer${v.length>1?'s':''}</span></div>`).join('');
  const cal=hist.filter(h=>h.teacher!=null);
  $('#bias').textContent=cal.length?`Across ${cal.length} answer${cal.length>1?'s':''} with a teacher's mark, saemark averages ${(()=>{const b=cal.reduce((s,h)=>s+(h.mark-h.teacher),0)/cal.length;return(b>0?'+':'')+b.toFixed(1)+' marks '+(b>0?'above':'below')})()} your teacher (first marking). Run the benchmark on the Accuracy page to re-test with the current engine.`:'Add your teacher\'s marks on results to start measuring accuracy.';
 }
@@ -1572,7 +1723,7 @@ async function renderGPT(){const box=$('#gptOpt');const local=await PROV.isLocal
 async function useChatGPT(msg){const m=$('#aiMsg');m.textContent='Loading your ChatGPT models…';try{const ids=await PROV.listModels({p:'chatgpt'});const model=PROV.defaultModel('chatgpt',ids);if(!model)throw new Error('No models are available on this ChatGPT account.');PROV.set({p:'chatgpt',key:'local',model});m.textContent=`${msg} Model: ${model}.`;renderAI();fillModels();renderGPT()}catch(e){m.textContent=e.message}}
 function openConnect(msg){$('#aiMsg').textContent=msg||'';$('#connect').hidden=false;renderAI();fillModels();renderGPT()}
 async function connectKey(p,key){const m=$('#aiMsg');key=key.trim();if(!key){m.textContent='Paste a key first.';return}m.textContent='Checking your key…';
- try{const cfg={p,key};const ids=await PROV.listModels(cfg);cfg.model=PROV.defaultModel(p,ids);if(!cfg.model)throw new Error('No suitable models found on this account.');PROV.set(cfg);m.textContent=`Connected. Using ${cfg.model}.`;$('#anKey').value='';$('#oaKey').value='';$('#orKey').value='';renderAI();fillModels()}
+ try{const cfg={p,key};const ids=await PROV.listModels(cfg);cfg.model=PROV.defaultModel(p,ids);if(!cfg.model)throw new Error('No suitable models found on this account.');PROV.set(cfg,$('#remember').checked);m.textContent=`Connected. Using ${cfg.model}.`;$('#anKey').value='';$('#oaKey').value='';$('#orKey').value='';renderAI();fillModels()}
  catch(e){m.textContent=e.message||'That key didn\'t work.'}}
 $('#aiChip').onclick=()=>openConnect();
 $('#orBtn').onclick=()=>{$('#aiMsg').textContent='Opening OpenRouter…';PROV.startOpenRouter()};
@@ -1580,7 +1731,7 @@ $('#anSave').onclick=()=>connectKey('anthropic',$('#anKey').value);
 $('#orSave').onclick=()=>connectKey('openrouter',$('#orKey').value);
 if(isIOS&&standalone)$('#orNote').textContent='On the Home Screen app, OpenRouter sign-in may finish in Safari instead. If it does, paste an OpenRouter key here:';
 $('#oaSave').onclick=()=>connectKey('openai',$('#oaKey').value);
-$('#aiModel').onchange=()=>{const c=PROV.get();if(c){c.model=$('#aiModel').value;PROV.set(c);renderAI();$('#aiMsg').textContent=`Using ${c.model}.`}};
+$('#aiModel').onchange=()=>{const c=PROV.get();if(c){c.model=$('#aiModel').value;let rem=true;try{rem=!!localStorage.getItem('sm-ai')}catch{}PROV.set(c,rem);renderAI();$('#aiMsg').textContent=`Using ${c.model}.`}};
 $('#aiDisconnect').onclick=()=>{const c=PROV.get();if(c&&c.p==='chatgpt')PROV.chatgptLogout().then(renderGPT);PROV.set(null);$('#aiMsg').textContent='Disconnected. Your key was removed from this browser.';renderAI()};
 $('#aiClose').onclick=()=>{$('#connect').hidden=true};
 $('#dlClose').onclick=()=>{$('#dl').hidden=true};

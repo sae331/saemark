@@ -1,7 +1,7 @@
 /* saemark marking core: subject engines, question types, prompts, validation, confidence, benchmarking.
    Pure functions only (no DOM), so it can be unit-tested in Node and inlined into the page. */
 var SAE = (function () {
-const ENGINE_VERSION = '2.1.0';
+const ENGINE_VERSION = '2.2.0';
 
 /* ================= SUBJECT ENGINES ================= */
 const SUBJ = {
@@ -163,7 +163,9 @@ const T = {
 function levelOf(grid, m) { if (!m || m <= 0) return 0; const i = grid.levels.findIndex(([a, b]) => m >= a && m <= b); return i < 0 ? (m > grid.max ? grid.levels.length : 0) : i + 1; }
 function clamp(x, lo, hi) { x = Math.round(+x); if (!isFinite(x)) x = lo; return Math.max(lo, Math.min(hi, x)); }
 function words(s) { return (String(s || '').match(/\S+/g) || []).length; }
-function paras(txt) { return String(txt || '').split(/\n\s*\n|\n(?=\s*\S)/).map(p => p.trim()).filter(Boolean); }
+/* Paragraphs: if the text uses blank lines between paragraphs (typed essays, transcriptions, PDFs), single line breaks are
+   line wraps inside a paragraph; otherwise each line is a paragraph. */
+function paras(txt) { const s = String(txt || '').replace(/\r\n?/g, '\n'); const blocks = /\n[ \t]*\n/.test(s) ? s.split(/\n[ \t]*\n+/).map(p => p.replace(/[ \t]*\n[ \t]*/g, ' ')) : s.split('\n'); return blocks.map(p => p.trim()).filter(Boolean); }
 function norm(s) { return String(s || '').toLowerCase().replace(/[‘’ʼ`´]/g, "'").replace(/[“”«»]/g, '"').replace(/[–—]/g, '-').replace(/\s+/g, ' ').trim(); }
 
 function commandWords(subject, q) {
@@ -206,6 +208,43 @@ function verifyQuotes(answer, items) {
  return { kept, ok, bad, ratio: ok + bad ? bad / (ok + bad) : 0 };
 }
 
+/* ================= OFFICIAL MARK SCHEME PARSING (deterministic) ================= */
+function parseScheme(text) {
+ const s = String(text || '').replace(/\r/g, '').replace(/[–—]/g, '-'); const out = { max: null, aos: {}, levels: [], points: [], hasIndicative: /indicative|credit (?:any )?other|accept/i.test(s) };
+ const m = s.match(/\[\s*(\d{1,2})\s*marks?\s*\]/i) || s.match(/\(\s*(\d{1,2})\s*marks?\s*\)/i) || s.match(/(?:total|maximum)[^\d\n]{0,20}(\d{1,2})\s*marks?/i); if (m) out.max = +m[1];
+ let a; const aoRe = /AO\s*([1-4])\s*(?:=|:|-)?\s*\(?\s*(\d{1,2})\s*(?:marks?)?\)?/gi; while ((a = aoRe.exec(s))) { if (out.aos['AO' + a[1]] == null) out.aos['AO' + a[1]] = +a[2] }
+ const seen = {}; let l; const lvRe = /(?:^|\n)\s*(?:L(?:evel)?\s*)?([1-6])\s*[:.)]?\s+(\d{1,2})\s*-\s*(\d{1,2})\b/gi;
+ while ((l = lvRe.exec(s))) { const lv = +l[1], lo = +l[2], hi = +l[3]; if (lo <= hi && !seen[lv]) { seen[lv] = 1; out.levels.push({ level: lv, lo, hi }) } }
+ const lvRe2 = /Level\s*([1-6])\s*(?:\(|:|-)?\s*(\d{1,2})\s*-\s*(\d{1,2})/gi; while ((l = lvRe2.exec(s))) { const lv = +l[1]; if (!seen[lv]) { seen[lv] = 1; out.levels.push({ level: lv, lo: +l[2], hi: +l[3] }) } }
+ out.levels.sort((x, y) => x.level - y.level);
+ let p; const ptRe = /(?:^|\n)\s*(d?[MAB])(\d)\s*(ft)?\s*[:.\-)]?\s*(.*)/gi; while ((p = ptRe.exec(s))) out.points.push({ label: p[1].replace(/^d/i, 'd').toUpperCase().replace(/^D/, 'd') + p[2], value: +p[2], ft: !!p[3], text: p[4].trim() });
+ // AO values that clearly are not a split (e.g. "AO1 = 1" lines repeated) are kept as found; consumers check sums.
+ const aoSum = Object.values(out.aos).reduce((x, y) => x + y, 0); out.aoSum = aoSum;
+ out.levelsValid = out.levels.length >= 2 && out.levels[0].lo === 1 && out.levels.every((b, i) => i === 0 || b.lo === out.levels[i - 1].hi + 1) && out.levels.every((b, i) => b.level === i + 1);
+ out.pointsTotal = out.points.reduce((x, y) => x + y.value, 0);
+ return out;
+}
+/* Use the uploaded scheme's own structure where it is clear and consistent; never silently guess. */
+function adaptType(t, parsed, max) {
+ if (!parsed) return { t, applied: [] }; const applied = []; let tt = t;
+ if (t.mode === 'levels' && t.grids.length === 1 && parsed.levelsValid && parsed.levels[parsed.levels.length - 1].hi === t.max) {
+  const lv = parsed.levels.map(b => [b.lo, b.hi]); const same = JSON.stringify(lv) === JSON.stringify(t.grids[0].levels);
+  if (!same) { tt = Object.assign({}, t, { grids: [Object.assign({}, t.grids[0], { levels: lv })] }); applied.push(`Level bands taken from your mark scheme: ${parsed.levels.map(b => `L${b.level} ${b.lo}-${b.hi}`).join(', ')}.`) }
+ }
+ if (t.mode === 'levels' && t.grids.length === 1 && parsed.aoSum === t.max && Object.keys(parsed.aos).length > 1) {
+  const split = Object.keys(parsed.aos).sort().map(k => [k, parsed.aos[k]]); if (JSON.stringify(split) !== JSON.stringify(t.aoSplit || [])) { tt = Object.assign({}, tt, { aoSplit: split }); applied.push(`AO split taken from your mark scheme: ${split.map(a => a[0] + ' ' + a[1]).join(', ')}.`) }
+ }
+ return { t: tt, applied };
+}
+function schemeWarnings(t, parsed, max, types) {
+ const w = []; if (!parsed) return w; const qmax = max || t.max;
+ if (parsed.max && parsed.max !== qmax) { const alt = Object.entries(types || {}).filter(([, v]) => v.s === t.s && v.max === parsed.max).map(([k]) => k); w.push({ kind: 'max', msg: `This mark scheme is for a ${parsed.max}-mark question, but the question type is out of ${qmax}.`, alt }) }
+ if (t.mode === 'levels' && t.grids.length === 1 && parsed.levels.length && !parsed.levelsValid) w.push({ kind: 'levels', msg: 'Level bands in the mark scheme could not be read cleanly, so the standard bands are used.' });
+ if (t.mode === 'levels' && t.grids.length === 1 && parsed.levelsValid && parsed.levels[parsed.levels.length - 1].hi !== t.grids[0].max) w.push({ kind: 'levels', msg: `The mark scheme's top band ends at ${parsed.levels[parsed.levels.length - 1].hi}, not ${t.grids[0].max}.` });
+ if (t.mode === 'points' && parsed.points.length && parsed.pointsTotal !== qmax) w.push({ kind: 'points', msg: `The mark scheme's points add up to ${parsed.pointsTotal}, but the question is out of ${qmax}.` });
+ return w;
+}
+
 /* ================= VALIDATION (Step 10) ================= */
 function validate(t, R, answer) {
  const fixes = []; R = JSON.parse(JSON.stringify(R || {}));
@@ -229,6 +268,8 @@ function validate(t, R, answer) {
   pts = pts.map(p => { const v = Math.max(1, clamp(p.value == null ? 1 : p.value, 1, 20)); const aw = clamp(p.awarded, 0, v); if (+p.awarded !== aw) fixes.push(`${p.label}: awarded ${p.awarded} clamped to ${aw}.`); return Object.assign({}, p, { value: v, awarded: aw }); });
   // dependency rule: A and dM marks need the preceding M mark
   let lastM = null; pts.forEach(p => { const L = String(p.label).toUpperCase(); if (/^M/.test(L)) lastM = p; if (/^DM/.test(L) || /^A/.test(L)) { if (lastM && lastM.awarded === 0 && p.awarded > 0 && !p.ft) { fixes.push(`${p.label} withdrawn: depends on a method mark that was not awarded.`); p.awarded = 0; } } if (/^DM/.test(L)) lastM = p; });
+  // A double award is the same point (label + wording) credited twice for the same evidence; repeated labels such as two "A1: cao" lines for different steps are normal.
+  const seen = new Set(); pts.forEach(p => { const crit = norm(p.criterion || ''); const k = crit && norm(p.quote || '') ? [String(p.label).toUpperCase(), crit, norm(p.quote)].join('|') : ''; if (!k || !p.awarded) return; if (seen.has(k)) { fixes.push(`${p.label} withdrawn: the same marking point ("${p.criterion}") was credited twice.`); p.awarded = 0 } else seen.add(k) });
   const vSum = pts.reduce((s, p) => s + p.value, 0); if (pts.length && vSum !== max) fixes.push(`Scheme points total ${vSum}, question is out of ${max}.`);
   R.points = pts; R.total = clamp(pts.reduce((s, p) => s + p.awarded, 0), 0, max); R.max = max;
  }
@@ -252,14 +293,16 @@ function confidence(t, c) {
  // c: {final, primary, verifier, resolved, quoteRatio, words, ocr, hasScheme, bench:{n,mae,within1}, max}
  const max = c.max || t.max; const why = []; let p;
  const marks = [c.primary, c.verifier].filter(x => x != null);
- const spread = marks.length > 1 ? Math.abs(marks[0] - marks[1]) : null;
+ const spread = marks.length > 1 ? Math.abs(marks[0] - marks[1]) : null; if (spread == null && t.mode !== 'levels') {}
  if (t.mode === 'levels') {
   const g = t.grids[0]; const sameLevel = c.levelsAgree;
-  p = sameLevel ? 0.82 : 0.6; why.push(sameLevel ? 'Two independent markers put it in the same level' : 'The two markers disagreed on the level; a moderator resolved it');
+  if (c.verifier == null) { p = 0.55; why.push('Only one examiner\'s mark was available for this run, so it could not be cross-checked') }
+  else { p = sameLevel ? 0.82 : 0.6; why.push(sameLevel ? 'Two independent markers put it in the same level' : 'The two markers disagreed on the level; a moderator resolved it') }
   if (spread != null) { const bw = (g.levels[0][1] - g.levels[0][0] + 1); p -= Math.min(0.15, 0.05 * spread / Math.max(1, bw / 2)); why.push(`Marker totals: ${c.primary} and ${c.verifier} (difference ${spread})`); }
   if (t.grids.length === 1 && c.finalLevel > 0) { const [lo, hi] = g.levels[c.finalLevel - 1]; const edge = Math.min(c.final - lo, hi - c.final); if (edge === 0 && hi > lo) { p -= 0.06; why.push(`Mark ${c.final} sits on the edge of the Level ${c.finalLevel} band (${lo}-${hi})`); } }
  } else {
-  p = spread === 0 ? 0.85 : 0.62; why.push(spread === 0 ? 'Two independent markers gave identical point-by-point totals' : `Markers differed (${c.primary} vs ${c.verifier}); resolved by moderation`);
+  if (c.verifier == null) { p = 0.55; why.push('Only one examiner\'s mark was available for this run') } else
+  p = spread === 0 ? 0.85 : 0.62; if (c.verifier != null) why.push(spread === 0 ? 'Two independent markers gave identical point-by-point totals' : `Markers differed (${c.primary} vs ${c.verifier}); resolved by moderation`);
   if (!c.hasScheme) { p -= 0.15; why.push('No official mark scheme supplied: marked against a provisional scheme'); }
  }
  if (c.resolved) { p -= 0.05; }
@@ -396,7 +439,7 @@ MARKER B:
 ${brief(B)}
 
 Return ONLY JSON:
-{"analysis":"<which specific criteria were disputed and what the evidence shows>",${t.mode === 'levels' ? `"grids":[${t.grids.map(g => `{"key":"${g.key}","level":<int>,"mark":<int 0-${g.max}>,"reason":"<cite descriptor and evidence>"}`).join(',')}]` : `"points":[{"label":"<label>","value":<int>,"awarded":<int>,"ft":true|false,"reason":"<why>"}...]`},"sidedWith":"A"|"B"|"neither","note":"<one sentence for the student explaining the final decision>"}`;
+{"analysis":"<which specific criteria were disputed and what the evidence shows>",${t.mode === 'levels' ? `"grids":[${t.grids.map(g => `{"key":"${g.key}","level":<int>,"mark":<int 0-${g.max}>,"reason":"<cite descriptor and evidence>"}`).join(',')}]` : `"points":[{"label":"<label>","value":<int>,"awarded":<int>,"ft":true|false,"reason":"<why>"}...]`},"sidedWith":"A"|"B"|"neither","note":"<one sentence for the student explaining the final decision>","whyThisLevel":"<why the FINAL level/mark is right, citing the descriptor and evidence>","whyNotNext":"<what is missing for the next level or the marks withheld at the FINAL mark>","summary":"<3-4 sentences in examiner voice consistent with the FINAL mark>"}`;
 }
 function modelPrompt(t, ctx) {
  const isMaths = t.s === 'Maths', isSp = t.s === 'Spanish';
@@ -409,6 +452,15 @@ ${ctx.ind ? `\nINDICATIVE CONTENT / MARK SCHEME:\n${ctx.ind}\n` : ''}${ctx.schem
 QUESTION: ${ctx.q}
 ${ctx.src ? `MATERIAL:\n${ctx.src}\n` : ''}
 Return ONLY JSON: {"mark":<int>,"paras":[{"label":"<Introduction|Paragraph 1|...|Conclusion|Step 1...>","text":"<text>","why":"<which AO/descriptor or mark point this earns>"}],"keyMoves":["<3-4 techniques to copy>"]}`;
+}
+
+/* Merge a moderator's decision into Examiner 1's result so marks and explanations always agree. */
+function applyResolution(t, AR, res) {
+ const merged = Object.assign({}, AR, t.mode === 'levels'
+  ? { grids: AR.grids.map(g => { const x = (res.grids || []).find(y => y.key === g.key) || {}; return Object.assign({}, g, { level: x.level != null ? x.level : g.level, mark: x.mark != null ? x.mark : g.mark, placement: x.reason || g.placement }) }) }
+  : { points: (res.points && res.points.length) ? res.points.map((p, i) => { const ap = AR.points || []; const base = ap.length === res.points.length ? ap[i] : null; return Object.assign({}, base || {}, p) }) : AR.points });
+ const patch = {}; ['whyThisLevel', 'whyNotNext', 'summary'].forEach(k => { if (res[k]) patch[k] = res[k] });
+ return { merged, patch };
 }
 
 function indicativePrompt(t, ctx) {
@@ -424,6 +476,6 @@ ${isP ? `Write a point scheme totalling exactly ${ctx.max || t.max} marks, one p
 Return ONLY JSON: {"ind":"<the ${isP ? 'scheme' : 'indicative content'} as plain text, using line breaks>"}`;
 }
 
-return { ENGINE_VERSION, indicativePrompt, SUBJ, T, levelOf, clamp, words, paras, norm, commandWords, parseJSON, apportion, verifyQuotes, validate, disagreement, confidence, metrics, groupMetrics, consistency, regression, casEquivalent, casEvaluate, casSimplify, casDerivative, markerPrompt, resolverPrompt, modelPrompt, contextBlock };
+return { ENGINE_VERSION, indicativePrompt, applyResolution, parseScheme, adaptType, schemeWarnings, SUBJ, T, levelOf, clamp, words, paras, norm, commandWords, parseJSON, apportion, verifyQuotes, validate, disagreement, confidence, metrics, groupMetrics, consistency, regression, casEquivalent, casEvaluate, casSimplify, casDerivative, markerPrompt, resolverPrompt, modelPrompt, contextBlock };
 })();
 if (typeof module !== 'undefined') module.exports = SAE;

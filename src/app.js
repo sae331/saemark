@@ -6,7 +6,7 @@ const SUBJECTS=[['History','AQA','#6c2bd9'],['Politics','Edexcel','#ff7a1a'],['P
 const DEF_TYPE={History:'H25',Politics:'P30',Psychology:'PS16',Business:'BA25',Economics:'EA25',Spanish:'SP40',Maths:'MQ'};
 
 /* ---------- State ---------- */
-let cur=null,last=null,subj='History',topic='All',status='all',modelFrom='ans',att=[];
+let cur=null,last=null,subj='History',topic='All',status='all',board='All',modelFrom='ans',att=[];
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}};
 let hist=store.get('sm-hist',[]),mine=store.get('sm-mine',[]),bench=store.get('sm-bench',[]),runs=store.get('sm-bench-runs',[]);
 const inClaude=()=>!!window.claude?.use;
@@ -25,7 +25,10 @@ const hasModel=q=>{try{return!!localStorage.getItem('sm-model-'+q)}catch{return 
 function renderPick(){
  const DM=doneMap();
  $('#subj').innerHTML=SUBJECTS.map(([s,b,c])=>`<button class="chip ${s===subj?'on':''}" data-s="${s}"><i style="background:${c}"></i>${s} · ${b}</button>`).join('');
- const qs=allQs().filter(q=>q.s===subj);
+ const boards=[...new Set(allQs().filter(q=>q.s===subj).map(q=>T[q.t].board))];
+ if(!boards.includes(board))board='All';$('#boards').hidden=boards.length<2;
+ $('#boards').innerHTML=['All',...boards].map(b=>`<button class="${b===board?'on':''}" data-b="${esc(b)}">${b==='All'?'All boards':esc(b)}</button>`).join('');
+ const qs=allQs().filter(q=>q.s===subj&&(board==='All'||T[q.t].board===board));
  const groups=[...new Set(qs.map(q=>q.g||'Other'))];
  if(topic!=='All'&&!groups.includes(topic))topic='All';
  $('#topics').innerHTML=['All',...groups].map(g=>`<button role="tab" aria-selected="${g===topic}" class="${g===topic?'on':''}" data-g="${esc(g)}">${esc(g)}<b>${g==='All'?qs.length:qs.filter(q=>(q.g||'Other')===g).length}</b></button>`).join('');
@@ -40,7 +43,8 @@ function renderPick(){
  $('#qlist').innerHTML=html;
  $('#topicList').innerHTML=[...new Set(allQs().filter(q=>q.s===subj).map(q=>q.g))].map(g=>`<option value="${esc(g)}">`).join('');
 }
-$('#subj').onclick=e=>{const b=e.target.closest('.chip');if(b){subj=b.dataset.s;topic='All';renderPick()}};
+$('#subj').onclick=e=>{const b=e.target.closest('.chip');if(b){subj=b.dataset.s;topic='All';board='All';renderPick()}};
+$('#boards').onclick=e=>{const b=e.target.closest('button');if(b){board=b.dataset.b;topic='All';renderPick()}};
 $('#status').onclick=e=>{const b=e.target.closest('button');if(b){status=b.dataset.v;renderPick()}};
 $('#topics').onclick=e=>{const b=e.target.closest('button');if(b){topic=b.dataset.g;renderPick()}};
 $('#qlist').onclick=e=>{
@@ -74,7 +78,7 @@ async function renderGPT(){const box=$('#gptOpt');const local=await PROV.isLocal
 async function useChatGPT(msg){const m=$('#aiMsg');m.textContent='Loading your ChatGPT models…';try{const ids=await PROV.listModels({p:'chatgpt'});const model=PROV.defaultModel('chatgpt',ids);if(!model)throw new Error('No models are available on this ChatGPT account.');PROV.set({p:'chatgpt',key:'local',model});m.textContent=`${msg} Model: ${model}.`;renderAI();fillModels();renderGPT()}catch(e){m.textContent=e.message}}
 function openConnect(msg){$('#aiMsg').textContent=msg||'';$('#connect').hidden=false;renderAI();fillModels();renderGPT()}
 async function connectKey(p,key){const m=$('#aiMsg');key=key.trim();if(!key){m.textContent='Paste a key first.';return}m.textContent='Checking your key…';
- try{const cfg={p,key};const ids=await PROV.listModels(cfg);cfg.model=PROV.defaultModel(p,ids);if(!cfg.model)throw new Error('No suitable models found on this account.');PROV.set(cfg);m.textContent=`Connected. Using ${cfg.model}.`;$('#anKey').value='';$('#oaKey').value='';$('#orKey').value='';renderAI();fillModels()}
+ try{const cfg={p,key};const ids=await PROV.listModels(cfg);cfg.model=PROV.defaultModel(p,ids);if(!cfg.model)throw new Error('No suitable models found on this account.');PROV.set(cfg,$('#remember').checked);m.textContent=`Connected. Using ${cfg.model}.`;$('#anKey').value='';$('#oaKey').value='';$('#orKey').value='';renderAI();fillModels()}
  catch(e){m.textContent=e.message||'That key didn\'t work.'}}
 $('#aiChip').onclick=()=>openConnect();
 $('#orBtn').onclick=()=>{$('#aiMsg').textContent='Opening OpenRouter…';PROV.startOpenRouter()};
@@ -82,7 +86,7 @@ $('#anSave').onclick=()=>connectKey('anthropic',$('#anKey').value);
 $('#orSave').onclick=()=>connectKey('openrouter',$('#orKey').value);
 if(isIOS&&standalone)$('#orNote').textContent='On the Home Screen app, OpenRouter sign-in may finish in Safari instead. If it does, paste an OpenRouter key here:';
 $('#oaSave').onclick=()=>connectKey('openai',$('#oaKey').value);
-$('#aiModel').onchange=()=>{const c=PROV.get();if(c){c.model=$('#aiModel').value;PROV.set(c);renderAI();$('#aiMsg').textContent=`Using ${c.model}.`}};
+$('#aiModel').onchange=()=>{const c=PROV.get();if(c){c.model=$('#aiModel').value;let rem=true;try{rem=!!localStorage.getItem('sm-ai')}catch{}PROV.set(c,rem);renderAI();$('#aiMsg').textContent=`Using ${c.model}.`}};
 $('#aiDisconnect').onclick=()=>{const c=PROV.get();if(c&&c.p==='chatgpt')PROV.chatgptLogout().then(renderGPT);PROV.set(null);$('#aiMsg').textContent='Disconnected. Your key was removed from this browser.';renderAI()};
 $('#aiClose').onclick=()=>{$('#connect').hidden=true};
 $('#dlClose').onclick=()=>{$('#dl').hidden=true};
@@ -115,7 +119,7 @@ function openQ(q){
  if(q.custom){$('#ctype').value=q.t;$('#cq').value='';$('#ctopic').value=q.g||'';$('#saveMsg').textContent=''}
  $('#essay').value=store.get('sm-draft-'+(q.custom?'c':q.q),'');
  $('#src').value=store.get('sm-src-'+q.q,'')||q.srcText||'';
- $('#scheme').value=store.get('sm-scheme-'+q.q,'');$('#ownScheme').open=!!$('#scheme').value;$('#msBox').open=false;
+ $('#scheme').value=store.get('sm-scheme-'+q.q,'');$('#ownScheme').open=!!$('#scheme').value;$('#msBox').open=false;$('#reviewNote').hidden=true;$('#schemeInfo').innerHTML='';$('#msOwnTag').hidden=!$('#scheme').value;setTimeout(schemeChanged);
  $('#qnum').value='';$('#cmax').value=q.max||'';att=[];renderAtt();cur.ocr=false;
  syncQ();count();show('ans');
 }
@@ -160,21 +164,27 @@ $('#att').onchange=e=>addAtt([...e.target.files]);
 const ad=$('#attDrop');ad.ondragover=e=>{e.preventDefault();ad.classList.add('over')};ad.ondragleave=()=>ad.classList.remove('over');ad.ondrop=e=>{e.preventDefault();ad.classList.remove('over');addAtt([...e.dataTransfer.files])};
 $('#attClear').onclick=()=>{att=[];renderAtt()};
 
-/* ---------- Photo transcription ---------- */
+/* ---------- Uploads: answer, question, mark scheme ---------- */
+function showReview(res){const n=$('#reviewNote');const how={text:'a text file',word:'a Word document','pdf text':'the PDF\'s text','scanned pdf':'a scanned PDF (read by AI)',photo:'photos (read by AI)'};
+ n.innerHTML=`<b>Check this before marking.</b> Read from ${esc(res.method.map(m=>how[m]||m).join(' and '))}. Make sure the text below matches your answer word for word${res.usedAI?', especially names, dates and numbers':''}.`+(res.warnings.length?`<ul style="margin:6px 0 0;padding-left:18px">${res.warnings.map(w=>`<li>${esc(w)}</li>`).join('')}</ul>`:'');n.hidden=false}
+async function uploadTo(files,purpose,msgEl,apply){files=[...files];if(!files.length)return;msgEl.textContent='Reading…';
+ try{const res=await EXTRACT.extract(files,{purpose,getS,onStatus:m=>msgEl.textContent=m});apply(res);msgEl.textContent=`Done${res.warnings.length?' (see notes)':''}. Check the text.`;return res}
+ catch(e){msgEl.textContent=e.code==='rate_limited'?'Too many requests just now. Try again in a minute.':(e.message||'Couldn\'t read that file.');if(/Connect AI/.test(e.message||'')&&!inClaude())openConnect('Connect an AI to read photos and scanned pages.')}}
+async function ocr(files){await uploadTo(files,'answer',$('#ocrMsg'),res=>{const ta=$('#essay');ta.value=(ta.value.trim()?ta.value.trim()+'\n\n':'')+res.text;count();cur.ocr=cur.ocr||res.usedAI;showReview(res)})}
 const drop=$('#drop');
 drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')};drop.ondragleave=()=>drop.classList.remove('over');
-drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');ocr([...e.dataTransfer.files])};
-$('#photo').onchange=e=>ocr([...e.target.files]);
-async function ocr(files){
- files=files.filter(f=>f.type.startsWith('image/'));if(!files.length)return;
- const s=await getS();const m=$('#ocrMsg');
- if(!s){m.textContent='Photo reading needs this page opened in Claude.';return}
- try{const lim=await s.limits?.();if(lim&&!lim.images){m.textContent='Photo reading isn\'t available here.';return}}catch{}
- m.textContent='Reading your handwriting…';
- try{const r=await s(`Transcribe this handwritten exam answer exactly as written, keeping the student's own words, spelling, accents and paragraph breaks (blank line between paragraphs). Do not correct errors. Write maths in plain text (x^2, sqrt(), integral from a to b). Mark any illegible word as [?]. Output only the transcription.`,{images:files,modelTier:'default',cache:false});
-  const ta=$('#essay');ta.value=(ta.value.trim()?ta.value.trim()+'\n\n':'')+r.text.trim();count();cur.ocr=true;m.textContent='Done. Check the text for misreads before marking.';
- }catch(e){m.textContent=e.code==='rate_limited'?'Too many requests just now. Try again in a minute.':'Couldn\'t read the photo: '+(e.message||'error')}
-}
+drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');ocr(e.dataTransfer.files)};
+$('#photo').onchange=e=>{ocr(e.target.files);e.target.value=''};
+$('#qFile').onchange=e=>{uploadTo(e.target.files,'question',$('#qMsg'),res=>{$('#cq').value=res.text;renderScheme()});e.target.value=''};
+$('#sFile').onchange=e=>{uploadTo(e.target.files,'scheme',$('#sMsg'),res=>{$('#scheme').value=res.text;schemeChanged()});e.target.value=''};
+function schemeChanged(){const v=$('#scheme').value.trim(),q=cur.custom?$('#cq').value.trim():cur.q;if(q)store.set('sm-scheme-'+q,v);$('#msOwnTag').hidden=!v;
+ const box=$('#schemeInfo');if(!v){box.innerHTML='';return}const tk=curType(),t=T[tk],p=SAE.parseScheme(v);
+ const bits=[];if(p.max)bits.push(`${p.max} marks`);if(Object.keys(p.aos).length)bits.push(Object.entries(p.aos).map(([k,n])=>k+' '+n).join(', '));if(p.levels.length)bits.push(`${p.levels.length} levels (${p.levels.map(b=>`L${b.level} ${b.lo}-${b.hi}`).join(', ')})`);if(p.points.length)bits.push(`${p.points.length} marking points (${p.pointsTotal} marks)`);
+ const ws=SAE.schemeWarnings(t,p,curMax(),T);const ad=SAE.adaptType(t,p);
+ box.innerHTML=`<p style="margin:0">${bits.length?'Found in your mark scheme: '+esc(bits.join(' · ')):'No mark totals or level bands found; it will be used as indicative content.'}</p>`+ad.applied.map(x=>`<p style="margin:4px 0 0;color:var(--good)">${esc(x)}</p>`).join('')+
+  ws.map(w=>`<p style="margin:4px 0 0;color:var(--bad);font-weight:600">${esc(w.msg)}${w.alt&&w.alt.length&&cur.custom?` <button class="btn" data-alt="${w.alt[0]}" style="min-height:32px">Switch to ${esc(T[w.alt[0]].board)} ${esc(T[w.alt[0]].name)}</button>`:''}</p>`).join('');
+ box.querySelectorAll('[data-alt]').forEach(b=>b.onclick=()=>{$('#ctype').value=b.dataset.alt;syncQ();schemeChanged()})}
+$('#scheme').oninput=schemeChanged;
 
 /* ---------- CAS tools for maths (mathjs loaded on demand) ---------- */
 let mathP=null;
@@ -198,34 +208,41 @@ async function ask(s,prompt,opts,retry=true){
 }
 async function runPipeline(job,onStep=()=>{}){
  // job: {tk,q,qnum,answer,src,scheme,images,peace,max,ocr}
- const t=T[job.tk],s=await getS();if(!s)throw Object.assign(new Error(inClaude()?'Marking isn\'t available here.':'Connect your AI first (top right).'),{code:'no_claude'});
+ const t0=T[job.tk],s=await getS();
+ const parsed=job.scheme?SAE.parseScheme(job.scheme):null;const ad=SAE.adaptType(t0,parsed);const t=ad.t;
+ const schemeNotes=[...ad.applied,...SAE.schemeWarnings(t0,parsed,job.max,T).map(w=>w.msg)];if(!s)throw Object.assign(new Error(inClaude()?'Marking isn\'t available here.':'Connect your AI first (top right).'),{code:'no_claude'});
  onStep(1);
  let ind=null;try{ind=await getInd(t,job.q,job.src,job.max)}catch{}
  const ctx={q:job.q,qnum:job.qnum,answer:job.answer,src:job.src,scheme:job.scheme,ind:ind?.text,indSource:ind?.source,peace:job.peace,images:(job.images||[]).length,max:job.max};
  const tools=t.s==='Maths'?await casTools():undefined;
  const base={modelTier:'complex',cache:false};if(job.images?.length)base.images=job.images;if(tools)base.tools=tools;
- const [pa,pb]=await Promise.allSettled([ask(s,SAE.markerPrompt(t,ctx,'primary'),base),ask(s,SAE.markerPrompt(t,ctx,'verifier'),base)]);
- if(pa.status!=='fulfilled'){if(pb.status!=='fulfilled')throw pa.reason;}
+ let [pa,pb]=await Promise.allSettled([ask(s,SAE.markerPrompt(t,ctx,'primary'),base),ask(s,SAE.markerPrompt(t,ctx,'verifier'),base)]);
+ const fatal=e=>['no_claude','not_granted','no_credits'].includes(e?.code);
+ if(pa.status!=='fulfilled'&&!fatal(pa.reason)){ // Examiner 1 writes the feedback, so retry it once rather than show marks without explanations
+  pa=await ask(s,SAE.markerPrompt(t,ctx,'primary'),base).then(v=>({status:'fulfilled',value:v}),e=>({status:'rejected',reason:e}))}
+ if(pa.status!=='fulfilled'&&pb.status!=='fulfilled')throw pa.reason;
  onStep(2);
  const A=pa.status==='fulfilled'?SAE.validate(t,Object.assign({},pa.value,{maxUsed:job.max}),job.answer):null;
  const B=pb.status==='fulfilled'?SAE.validate(t,Object.assign({},pb.value,{maxUsed:job.max}),job.answer):null;
  const P=A||B;  // feedback source
  const mod={primary:A?.R.total??null,verifier:B?.R.total??null,primaryLevels:A?.R.grids?.map(g=>g.level),verifierLevels:B?.R.grids?.map(g=>g.level),resolved:false};
- let final=P,fixes=[...P.fixes];
+ let final=P,fixes=[...schemeNotes,...P.fixes],patch={},fbNote='';
+ if(!A)fbNote='Examiner 1 could not finish, so this mark comes from the second examiner and detailed feedback is limited. Mark again for full feedback.';
  if(A&&B){const d=SAE.disagreement(t,A.R,B.R);mod.reasons=d.reasons;
   if(d.needs){onStep(3);
    try{const res=await ask(s,SAE.resolverPrompt(t,ctx,A.R,B.R,d.reasons),base);
-    const merged=Object.assign({},A.R,t.mode==='levels'?{grids:A.R.grids.map(g=>Object.assign({},g,(res.grids||[]).find(x=>x.key===g.key)||{}))}:{points:res.points?.length?res.points:A.R.points},{maxUsed:job.max});
-    final=SAE.validate(t,merged,job.answer);fixes=[...fixes,...final.fixes.filter(f=>!fixes.includes(f))];
+    const ap=SAE.applyResolution(t,A.R,res);final=SAE.validate(t,Object.assign(ap.merged,{maxUsed:job.max}),job.answer);patch=ap.patch;
+    fixes=[...fixes,...final.fixes.filter(f=>!fixes.includes(f))];
     mod.resolved=true;mod.sidedWith=res.sidedWith;mod.note=res.note;mod.analysis=res.analysis;
    }catch(e){mod.resolveError=e.message||'Moderation failed';const lower=A.R.total<=B.R.total?A:B;final=lower;mod.note='Moderation failed, so the lower of the two marks is shown.'}
   }
  }else mod.note=A?'Second marker unavailable for this run.':'Primary marker failed; showing the second marker\'s result.';
  onStep(4);
+ if(A&&final.R.total!==A.R.total&&!patch.whyThisLevel)fbNote=`The detailed comments below were written by Examiner 1, who gave ${A.R.total}. The final, moderated mark is ${final.R.total}.`;
  const R=final.R,levelsAgree=!!(A&&B&&t.mode==='levels'&&A.R.grids.every((g,i)=>g.level===B.R.grids[i].level));
  const bt=benchFor(job.tk);
- const conf=SAE.confidence(t,{final:R.total,finalLevel:R.grids?.[0]?.level,primary:mod.primary??R.total,verifier:mod.verifier??R.total,levelsAgree:t.mode==='levels'?levelsAgree:undefined,resolved:mod.resolved,quoteRatio:job.textless?0:(A||B).quoteStats.ratio,words:SAE.words(job.answer),ocr:job.ocr,hasScheme:!!job.scheme||(t.mode==='points'&&ind?.source==='built into saemark'),bench:bt,max:job.max});
- return{v:2,engine:SAE.ENGINE_VERSION,R,feedback:(A||B).R,fixes,mod,conf,max:job.max,schemeUsed:job.scheme?'your official mark scheme':ind?ind.source:'generic level descriptors only'};
+ const conf=SAE.confidence(t,{final:R.total,finalLevel:R.grids?.[0]?.level,primary:mod.primary??mod.verifier,verifier:mod.verifier,levelsAgree:t.mode==='levels'?levelsAgree:undefined,resolved:mod.resolved,quoteRatio:job.textless?0:(A||B).quoteStats.ratio,words:SAE.words(job.answer),ocr:job.ocr,hasScheme:!!job.scheme||(t.mode==='points'&&ind?.source==='built into saemark'),bench:bt,max:job.max});
+ return{v:2,engine:SAE.ENGINE_VERSION,R,feedback:Object.assign({},(A||B).R,patch),fbNote,fixes,mod,conf,max:job.max,schemeUsed:job.scheme?'your official mark scheme':ind?ind.source:'generic level descriptors only'};
 }
 function levelText(t,R){if(t.mode!=='levels')return'Point-marked';return t.grids.length===1?`Level ${R.grids[0].level}`:R.grids.map(g=>`${g.label.split(' ')[0]} L${g.level}`).join(' · ')}
 function benchFor(tk){const run=runs[runs.length-1];if(!run)return null;const rows=run.rows.filter(r=>r.t===tk);if(rows.length<1)return null;const m=SAE.metrics(rows);return{n:m.n,mae:m.mae,within1:m.within1}}
@@ -236,20 +253,26 @@ $('#markBtn').onclick=async()=>{
  if(!q)return fail('Add the question first.');
  if(!answer&&!att.length)return fail('Write an answer first.');
  if(!inClaude()&&!PROV.sampler()){openConnect('Connect an AI to mark your answer.');return}
+ const unclear=(answer.match(/\[\?\]/g)||[]).length;
+ if(unclear&&cur.unclearOk!==answer){cur.unclearOk=answer;return fail(`${unclear} word${unclear>1?'s are':' is'} marked [?] because ${unclear>1?'they':'it'} couldn't be read. Fix ${unclear>1?'them':'it'} in the box, or press Mark my answer again to mark it as it is.`)}
+ const cfgNow=PROV.get();const ckey=hashKey([tk,q,answer,src,scheme,curMax(),att.length,inClaude()?'claude':(cfgNow?.p+':'+cfgNow?.model)].join('\u0001'));
+ const prev=!cur.force&&hist.find(h=>h.data&&h.data.ckey===ckey);cur.force=false;
+ if(prev){renderRes(prev.data);$('#rFbNote').hidden=false;$('#rFbNote').innerHTML=`You had this exact answer marked on ${esc(prev.date)}, so this is that result and no new AI requests were made. <button class="btn" id="remark" style="min-height:34px;margin-left:6px">Mark again</button>`;$('#remark').onclick=()=>{cur.force=true;show('ans');$('#markBtn').click()};show('res');return}
  if(t.src&&!t.srcOptional&&src.length<20)return fail(`Paste the ${t.src.toLowerCase()} so the marker can judge your use of it.`);
- if(t.src)store.set('sm-src-'+q,src);if(scheme)store.set('sm-scheme-'+q,scheme);
+ if(t.src)store.set('sm-src-'+q,src);store.set('sm-scheme-'+q,scheme);
  const steps=['Identifying the question and loading its mark scheme','Two independent examiners marking from the evidence','Comparing marks','Principal examiner moderating the disagreement','Validating marks and working out confidence'];
  const st=$('#steps');const set=i=>{st.innerHTML=steps.map((x,j)=>`<li class="${j<i?'done':j===i?'now':''}">${j<i?'✓ ':''}${esc(x)}</li>`).join('')};
  set(1);show('load');
  try{
   const out=await runPipeline({tk,q,qnum:$('#qnum').value.trim(),answer:answer||'(answer supplied as images)',textless:!answer,src,scheme,images:att,peace:$('#peace').checked,max:curMax(),ocr:!!cur.ocr},set);
-  last=Object.assign(out,{id:Date.now(),date:new Date().toLocaleDateString('en-GB'),q,t:tk,qnum:$('#qnum').value.trim(),essay:answer,src,scheme});
+  last=Object.assign(out,{ckey,id:Date.now(),date:new Date().toLocaleDateString('en-GB'),q,t:tk,qnum:$('#qnum').value.trim(),essay:answer,src,scheme});
   hist.unshift({id:last.id,date:last.date,q,t:tk,mark:out.R.total,max:out.max,level:levelText(t,out.R),conf:out.conf.pct,teacher:null,data:last});hist=hist.slice(0,60);
   if(!store.set('sm-hist',hist)){hist.forEach((h,i)=>{if(i>10)delete h.data});store.set('sm-hist',hist)}
   renderRes(last);renderPick();show('res');
  }catch(e){fail(e.code==='not_granted'?'Marking was not allowed. Allow Claude access and try again.':e.code==='rate_limited'?'Too many requests right now. Wait a minute and try again.':'Marking failed: '+(e.message||'try again'));show('ans')}
 };
 
+function hashKey(s){let h=0x811c9dc5;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return(h>>>0).toString(36)+':'+s.length}
 /* ---------- Results ---------- */
 function legacy(d){ // marks saved by the previous version
  if(d.v===2)return d;const t=T[d.t]||T.H25,R0=d.R||{};
@@ -279,7 +302,7 @@ function renderRes(d){
  $('#rPtsCard').hidden=t.mode!=='points';
  if(t.mode==='points'){$('#rPts').innerHTML=(R.points||[]).map(p=>`<tr><td><b>${esc(p.label)}</b>${p.ft?' ft':''}</td><td>${esc(p.criterion||'')}</td><td>${p.quote?`<q>${esc(p.quote)}</q><br>`:''}<span class="muted">${esc(p.reason||'')}</span></td><td class="${p.awarded?'aw':'no'}">${p.awarded}/${p.value}</td></tr>`).join('');
   $('#rRef').textContent=(F.provisionalScheme?'No official scheme was supplied, so this was marked against a provisional scheme. ':'')+(F.referenceAnswer?`Reference answer: ${F.referenceAnswer}`:'')}
- $('#rSum').textContent=F.summary||'';
+ $('#rSum').textContent=F.summary||'';$('#rFbNote').hidden=!d.fbNote;$('#rFbNote').textContent=d.fbNote||'';
  $('#rWhyH').textContent=t.mode==='levels'?'Why this level':'Why this mark';
  $('#rWhyLevel').textContent=F.whyThisLevel||'';$('#rWhyNot').textContent=F.whyNotNext||'';
  const li=a=>(a||[]).filter(Boolean).map(x=>`<li>${esc(x)}</li>`).join('')||'<li class="muted">None listed</li>';
@@ -316,6 +339,7 @@ addEventListener('scroll',hidePop,{passive:true});
 document.addEventListener('click',e=>{if(!e.target.closest('mark')&&!e.target.closest('.pop'))hidePop()});
 $('#back2').onclick=()=>{if(last){const q=allQs().find(x=>x.q===last.q);cur=q?{...q}:{s:subjOf(last.t),t:last.t,q:'',custom:true};$('#customBox').hidden=!cur.custom;if(cur.custom){$('#ctype').value=last.t;$('#cq').value=last.q}syncQ();$('#essay').value=last.essay;$('#src').value=last.src||'';$('#scheme').value=last.scheme||'';$('#qnum').value=last.qnum||'';count()}show('ans')};
 $('#again').onclick=()=>show('pick');
+$('#nextQ').onclick=()=>{const list=allQs().filter(x=>x.s===subjOf(last?.t||'H25'));const i=list.findIndex(x=>x.q===last?.q);const nx=list[i+1]||list.find(x=>x.q!==last?.q);if(nx)openQ({...nx,custom:false});else show('pick')};
 $('#copyFb').onclick=async e=>{if(!last)return;const t=T[last.t],F=last.feedback||{};const txt=`${last.q}\n\nMark: ${last.R.total}/${last.max} (${levelText(t,last.R)}) · confidence ${last.conf.pct}%\n\n${F.summary||''}\n\nWhy this level: ${F.whyThisLevel||''}\nWhy not higher: ${F.whyNotNext||''}\n\nTo improve:\n- ${(F.next||[]).join('\n- ')}`;try{await navigator.clipboard.writeText(txt);e.target.textContent='Copied'}catch{e.target.textContent='Copy blocked'}setTimeout(()=>e.target.textContent='Copy feedback',1500)};
 
 /* ---------- Model answers ---------- */
@@ -364,6 +388,8 @@ $('#calF').onsubmit=e=>{e.preventDefault();if(!last)return;const max=last.max,v=
 function renderHist(){
  $('#hist').innerHTML=hist.map(h=>`<tr data-id="${h.id}"><td>${esc(h.date)}</td><td><span class="tag" style="margin-right:6px">${esc(subjOf(h.t))}</span>${esc(h.q.length>90?h.q.slice(0,90)+'…':h.q)}</td><td class="n">${h.mark}/${h.max||T[h.t]?.max}</td><td>${esc(typeof h.level==='number'?'Level '+h.level:h.level)}</td><td class="n">${h.conf}%</td><td class="n">${h.teacher??''}</td></tr>`).join('');
  $('#histEmpty').hidden=hist.length>0;
+ const by={};hist.forEach(h=>{const s=subjOf(h.t),mx=h.max||T[h.t]?.max||1;(by[s]=by[s]||[]).push(h.mark/mx)});
+ $('#histSum').innerHTML=Object.entries(by).map(([s,v])=>`<div><b>${Math.round(v.reduce((x,y)=>x+y,0)/v.length*100)}%</b><span>${esc(s)} average · ${v.length} answer${v.length>1?'s':''}</span></div>`).join('');
  const cal=hist.filter(h=>h.teacher!=null);
  $('#bias').textContent=cal.length?`Across ${cal.length} answer${cal.length>1?'s':''} with a teacher's mark, saemark averages ${(()=>{const b=cal.reduce((s,h)=>s+(h.mark-h.teacher),0)/cal.length;return(b>0?'+':'')+b.toFixed(1)+' marks '+(b>0?'above':'below')})()} your teacher (first marking). Run the benchmark on the Accuracy page to re-test with the current engine.`:'Add your teacher\'s marks on results to start measuring accuracy.';
 }
@@ -432,7 +458,7 @@ async function renderGPT(){const box=$('#gptOpt');const local=await PROV.isLocal
 async function useChatGPT(msg){const m=$('#aiMsg');m.textContent='Loading your ChatGPT models…';try{const ids=await PROV.listModels({p:'chatgpt'});const model=PROV.defaultModel('chatgpt',ids);if(!model)throw new Error('No models are available on this ChatGPT account.');PROV.set({p:'chatgpt',key:'local',model});m.textContent=`${msg} Model: ${model}.`;renderAI();fillModels();renderGPT()}catch(e){m.textContent=e.message}}
 function openConnect(msg){$('#aiMsg').textContent=msg||'';$('#connect').hidden=false;renderAI();fillModels();renderGPT()}
 async function connectKey(p,key){const m=$('#aiMsg');key=key.trim();if(!key){m.textContent='Paste a key first.';return}m.textContent='Checking your key…';
- try{const cfg={p,key};const ids=await PROV.listModels(cfg);cfg.model=PROV.defaultModel(p,ids);if(!cfg.model)throw new Error('No suitable models found on this account.');PROV.set(cfg);m.textContent=`Connected. Using ${cfg.model}.`;$('#anKey').value='';$('#oaKey').value='';$('#orKey').value='';renderAI();fillModels()}
+ try{const cfg={p,key};const ids=await PROV.listModels(cfg);cfg.model=PROV.defaultModel(p,ids);if(!cfg.model)throw new Error('No suitable models found on this account.');PROV.set(cfg,$('#remember').checked);m.textContent=`Connected. Using ${cfg.model}.`;$('#anKey').value='';$('#oaKey').value='';$('#orKey').value='';renderAI();fillModels()}
  catch(e){m.textContent=e.message||'That key didn\'t work.'}}
 $('#aiChip').onclick=()=>openConnect();
 $('#orBtn').onclick=()=>{$('#aiMsg').textContent='Opening OpenRouter…';PROV.startOpenRouter()};
@@ -440,7 +466,7 @@ $('#anSave').onclick=()=>connectKey('anthropic',$('#anKey').value);
 $('#orSave').onclick=()=>connectKey('openrouter',$('#orKey').value);
 if(isIOS&&standalone)$('#orNote').textContent='On the Home Screen app, OpenRouter sign-in may finish in Safari instead. If it does, paste an OpenRouter key here:';
 $('#oaSave').onclick=()=>connectKey('openai',$('#oaKey').value);
-$('#aiModel').onchange=()=>{const c=PROV.get();if(c){c.model=$('#aiModel').value;PROV.set(c);renderAI();$('#aiMsg').textContent=`Using ${c.model}.`}};
+$('#aiModel').onchange=()=>{const c=PROV.get();if(c){c.model=$('#aiModel').value;let rem=true;try{rem=!!localStorage.getItem('sm-ai')}catch{}PROV.set(c,rem);renderAI();$('#aiMsg').textContent=`Using ${c.model}.`}};
 $('#aiDisconnect').onclick=()=>{const c=PROV.get();if(c&&c.p==='chatgpt')PROV.chatgptLogout().then(renderGPT);PROV.set(null);$('#aiMsg').textContent='Disconnected. Your key was removed from this browser.';renderAI()};
 $('#aiClose').onclick=()=>{$('#connect').hidden=true};
 $('#dlClose').onclick=()=>{$('#dl').hidden=true};

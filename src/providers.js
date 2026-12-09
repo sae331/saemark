@@ -2,8 +2,9 @@
    Keys stay in this browser's localStorage and are sent only to the provider's own API. */
 const PROV = (() => {
  const LS = 'sm-ai';
- const get = () => { try { return JSON.parse(localStorage.getItem(LS)) || null } catch { return null } };
- const set = v => { try { v ? localStorage.setItem(LS, JSON.stringify(v)) : localStorage.removeItem(LS) } catch {} };
+ const get = () => { try { return JSON.parse(localStorage.getItem(LS) || sessionStorage.getItem(LS)) || null } catch { return null } };
+ /* remember=false keeps the key only until this browser tab closes (for shared computers) */
+ const set = (v, remember = true) => { try { localStorage.removeItem(LS); sessionStorage.removeItem(LS); if (v) (remember ? localStorage : sessionStorage).setItem(LS, JSON.stringify(v)) } catch {} };
  const NAMES = { openrouter: 'OpenRouter', anthropic: 'Anthropic API', openai: 'OpenAI API', chatgpt: 'ChatGPT plan' };
  let localP = null;
  const isLocal = () => localP || (localP = fetch('/api/local/ping', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => !!(j && j.saemark === 'local')).catch(() => false));

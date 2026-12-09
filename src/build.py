@@ -5,7 +5,7 @@ os.makedirs('dist', exist_ok=True)
 import re
 shell=open('shell.html').read()
 core=open('core.js').read().replace('</script','<\\/script')
-app=open('providers.js').read()+'\n'+open('bank.js').read()+'\n'+open('app.js').read()
+app=open('providers.js').read()+'\n'+open('extract.js').read()+'\n'+open('bank.js').read()+'\n'+open('app.js').read()
 out=shell+"<script>\n"+core+"\n</script>\n<script>\n"+app+"\n</script>\n</body>\n</html>\n"
 open('dist/index.html','w').write(out)
 print('built',len(out),'bytes')
@@ -28,7 +28,6 @@ open('site/index.html', 'w').write(site)
 for f in os.listdir('pwa'): shutil.copy(os.path.join('pwa', f), os.path.join('site', f))
 print('built site/ for GitHub Pages')
 
-# copy outputs into place: website at repo root, local app under local/app
 import shutil
 for f in os.listdir('site'): shutil.copy(os.path.join('site', f), os.path.join('..', f))
 shutil.copy('dist/index.html', os.path.join('..', 'local', 'app', 'index.html'))

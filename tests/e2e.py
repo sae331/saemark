@@ -139,7 +139,7 @@ with sync_playwright() as pw:
     print('Confidence now uses benchmark data')
     pg.click('.nav button[data-go=hist]'); pg.locator('#hist tr').last.click()
     pg.click('.nav button[data-go=pick]'); pg.click('#subj .chip[data-s=History]')
-    pg.locator('.q', has_text='financial policies').click(); pg.click('#markBtn'); pg.wait_for_selector('#v-res.on', timeout=10000)
+    pg.locator('.q', has_text='financial policies').click(); pg.fill('#essay', ESSAY + ' A new final sentence.'); pg.click('#markBtn'); pg.wait_for_selector('#v-res.on', timeout=10000)
     check('Only 3 benchmark answers' in pg.text_content('#rWhy'), 'confidence cites benchmark data and its small size')
     pg.screenshot(path=str(ROOT / 'result.png'), full_page=True)
 

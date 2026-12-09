@@ -21,6 +21,9 @@ Download local saemark from [Releases](https://github.com/sae331/saemark/release
 - Automatic checks: marks kept inside level bands, AO marks reconciled, invented quotes removed, maths M/A dependencies.
 - Every bank question has a question-specific mark scheme; custom questions get one written automatically.
 - Accuracy page: benchmark against teacher- or board-marked answers (exact, within-one, mean error, bias, regression).
+- Official mark schemes can be uploaded (PDF, Word, text, photo) or pasted. saemark reads the mark total, AO split, level bands and M1/A1 points, applies them when they fit the question, and warns when a scheme doesn't match the question.
+- Answers and questions can be uploaded as PDF (typed or scanned), Word, text or photos. Extracted text is always shown for checking first, and unreadable words ([?]) must be fixed or confirmed before marking.
+- Re-marking an identical answer reuses the earlier result, so it costs no AI requests.
 
 Practice questions are written in the boards' style and are not real past-paper questions. Marks are estimates, not official results.
 
@@ -31,4 +34,6 @@ Keys and ChatGPT sign-in tokens stay on your device. Local saemark stores ChatGP
 ## Development
 
 - `src/` source; `python3 src/build.py` rebuilds the website (repo root) and `local/app/`.
-- `tests/test.js` unit tests (`node tests/test.js`, needs `mathjs`); `tests/*.py` and `tests/local/` browser tests (Playwright).
+- `tests/test.js`: 77 unit and regression tests (`node tests/test.js`, needs `mathjs`).
+- `tests/*.py`, `tests/local/`: browser tests (Playwright) against simulated AI services: inside Claude, own keys, iPhone, local ChatGPT sign-in, uploads.
+- Marking accuracy against real marked answers has **not** been measured yet: add reference answers on the Accuracy page and run the benchmark.
