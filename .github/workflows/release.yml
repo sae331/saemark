@@ -1,0 +1,60 @@
+name: Build Mac and Windows downloads
+on:
+  push:
+    branches: [main]
+    paths: ['local/**', '.github/workflows/release.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    env:
+      NODE_VERSION: v22.12.0
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download Node.js runtimes (official, signed builds)
+        run: |
+          set -e
+          base=https://nodejs.org/dist/$NODE_VERSION
+          curl -fsSLO $base/node-$NODE_VERSION-darwin-arm64.tar.gz
+          curl -fsSLO $base/node-$NODE_VERSION-darwin-x64.tar.gz
+          curl -fsSLO $base/node-$NODE_VERSION-win-x64.zip
+          curl -fsSLO $base/SHASUMS256.txt
+          grep -E "node-$NODE_VERSION-(darwin-arm64.tar.gz|darwin-x64.tar.gz|win-x64.zip)$" SHASUMS256.txt | sha256sum -c -
+          tar xzf node-$NODE_VERSION-darwin-arm64.tar.gz
+          tar xzf node-$NODE_VERSION-darwin-x64.tar.gz
+          unzip -q node-$NODE_VERSION-win-x64.zip
+      - name: Build saemark-mac.zip
+        run: |
+          set -e
+          d=out/mac/saemark; mkdir -p $d/runtime $d/app
+          cp local/server.js $d/ && cp local/app/index.html $d/app/
+          cp local/launchers/saemark.command local/launchers/README.txt $d/
+          cp node-$NODE_VERSION-darwin-arm64/bin/node $d/runtime/node-arm64
+          cp node-$NODE_VERSION-darwin-x64/bin/node $d/runtime/node-x64
+          cp node-$NODE_VERSION-darwin-arm64/LICENSE $d/runtime/NODE-LICENSE
+          chmod +x $d/saemark.command $d/runtime/node-arm64 $d/runtime/node-x64
+          (cd out/mac && zip -qry ../../saemark-mac.zip saemark)
+      - name: Build saemark-windows.zip
+        run: |
+          set -e
+          d=out/win/saemark; mkdir -p $d/runtime $d/app
+          cp local/server.js $d/ && cp local/app/index.html $d/app/
+          cp "local/launchers/Start saemark.bat" local/launchers/README.txt $d/
+          cp node-$NODE_VERSION-win-x64/node.exe $d/runtime/
+          cp node-$NODE_VERSION-win-x64/LICENSE $d/runtime/NODE-LICENSE
+          (cd out/win && zip -qr ../../saemark-windows.zip saemark)
+      - name: Smoke-test the packaged server
+        run: |
+          set -e
+          cp local/server.js /tmp/s.js; mkdir -p /tmp/app; cp local/app/index.html /tmp/app/
+          SAEMARK_NO_OPEN=1 SAEMARK_APP=/tmp/app/index.html node /tmp/s.js & sleep 2
+          curl -fs http://127.0.0.1:14550/api/local/ping | grep -q local
+          curl -fs http://127.0.0.1:14550/ | grep -q saemark
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=v1.0.${{ github.run_number }}
+          gh release create "$tag" saemark-mac.zip saemark-windows.zip --title "saemark $tag" --latest --notes "Local saemark for Mac and Windows: sign in with ChatGPT and mark on your ChatGPT plan, or use Claude, OpenRouter or an API key. Mac: unzip, right-click saemark.command, Open. Windows: unzip, double-click Start saemark.bat."
