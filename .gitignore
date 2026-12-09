@@ -3,3 +3,7 @@ src/site/
 tests/testfiles/
 tests/node_modules
 *.png.tmp
+desktop/node_modules/
+desktop/dist/
+desktop/app/
+desktop/server.js

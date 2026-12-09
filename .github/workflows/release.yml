@@ -1,60 +1,73 @@
-name: Build Mac and Windows downloads
+name: Build saemark apps (Windows .exe, Mac .dmg)
 on:
   push:
     branches: [main]
-    paths: ['local/**', '.github/workflows/release.yml']
+    paths: ['desktop/**', 'local/**', '.github/workflows/release.yml']
   workflow_dispatch:
 permissions:
   contents: write
 jobs:
-  package:
-    runs-on: ubuntu-latest
-    env:
-      NODE_VERSION: v22.12.0
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - name: Download Node.js runtimes (official, signed builds)
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Add the saemark app and local server
+        shell: bash
         run: |
-          set -e
-          base=https://nodejs.org/dist/$NODE_VERSION
-          curl -fsSLO $base/node-$NODE_VERSION-darwin-arm64.tar.gz
-          curl -fsSLO $base/node-$NODE_VERSION-darwin-x64.tar.gz
-          curl -fsSLO $base/node-$NODE_VERSION-win-x64.zip
-          curl -fsSLO $base/SHASUMS256.txt
-          grep -E "node-$NODE_VERSION-(darwin-arm64.tar.gz|darwin-x64.tar.gz|win-x64.zip)$" SHASUMS256.txt | sha256sum -c -
-          tar xzf node-$NODE_VERSION-darwin-arm64.tar.gz
-          tar xzf node-$NODE_VERSION-darwin-x64.tar.gz
-          unzip -q node-$NODE_VERSION-win-x64.zip
-      - name: Build saemark-mac.zip
+          mkdir -p desktop/app
+          cp local/server.js desktop/server.js
+          cp local/app/index.html desktop/app/index.html
+      - name: Install
+        working-directory: desktop
+        run: npm install --no-audit --no-fund
+      - name: Build
+        working-directory: desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npx electron-builder --publish never
+      - name: Launch test (Mac)
+        if: runner.os == 'macOS'
+        working-directory: desktop
         run: |
-          set -e
-          d=out/mac/saemark; mkdir -p $d/runtime $d/app
-          cp local/server.js $d/ && cp local/app/index.html $d/app/
-          cp local/launchers/saemark.command local/launchers/README.txt $d/
-          cp node-$NODE_VERSION-darwin-arm64/bin/node $d/runtime/node-arm64
-          cp node-$NODE_VERSION-darwin-x64/bin/node $d/runtime/node-x64
-          cp node-$NODE_VERSION-darwin-arm64/LICENSE $d/runtime/NODE-LICENSE
-          chmod +x $d/saemark.command $d/runtime/node-arm64 $d/runtime/node-x64
-          (cd out/mac && zip -qry ../../saemark-mac.zip saemark)
-      - name: Build saemark-windows.zip
-        run: |
-          set -e
-          d=out/win/saemark; mkdir -p $d/runtime $d/app
-          cp local/server.js $d/ && cp local/app/index.html $d/app/
-          cp "local/launchers/Start saemark.bat" local/launchers/README.txt $d/
-          cp node-$NODE_VERSION-win-x64/node.exe $d/runtime/
-          cp node-$NODE_VERSION-win-x64/LICENSE $d/runtime/NODE-LICENSE
-          (cd out/win && zip -qr ../../saemark-windows.zip saemark)
-      - name: Smoke-test the packaged server
-        run: |
-          set -e
-          cp local/server.js /tmp/s.js; mkdir -p /tmp/app; cp local/app/index.html /tmp/app/
-          SAEMARK_NO_OPEN=1 SAEMARK_APP=/tmp/app/index.html node /tmp/s.js & sleep 2
+          APP="$(ls -d dist/mac*/saemark.app | head -1)"
+          "$APP/Contents/MacOS/saemark" & PID=$!
+          for i in $(seq 1 30); do curl -fs http://127.0.0.1:14550/api/local/ping && break; sleep 1; done
           curl -fs http://127.0.0.1:14550/api/local/ping | grep -q local
           curl -fs http://127.0.0.1:14550/ | grep -q saemark
+          kill $PID || true
+      - name: Launch test (Windows)
+        if: runner.os == 'Windows'
+        working-directory: desktop
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "dist\win-unpacked\saemark.exe" -PassThru
+          $ok = $false
+          for ($i = 0; $i -lt 30; $i++) { try { $r = Invoke-WebRequest -UseBasicParsing http://127.0.0.1:14550/api/local/ping; if ($r.Content -match 'local') { $ok = $true; break } } catch {}; Start-Sleep 1 }
+          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+          if (-not $ok) { throw "saemark.exe did not start" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-${{ runner.os }}
+          path: |
+            desktop/dist/saemark-mac.dmg
+            desktop/dist/saemark-windows-setup.exe
+          if-no-files-found: error
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag=v1.0.${{ github.run_number }}
-          gh release create "$tag" saemark-mac.zip saemark-windows.zip --title "saemark $tag" --latest --notes "Local saemark for Mac and Windows: sign in with ChatGPT and mark on your ChatGPT plan, or use Claude, OpenRouter or an API key. Mac: unzip, right-click saemark.command, Open. Windows: unzip, double-click Start saemark.bat."
+          ls -la out
+          tag=v1.1.${{ github.run_number }}
+          gh release create "$tag" out/saemark-mac.dmg out/saemark-windows-setup.exe --repo "${{ github.repository }}" --title "saemark $tag" --latest --notes "saemark as its own app. Windows: run saemark-windows-setup.exe (if SmartScreen appears: More info, Run anyway). Mac: open saemark-mac.dmg, drag saemark to Applications; first time, System Settings, Privacy & Security, Open Anyway. Sign in with ChatGPT (Plus/Pro), OpenRouter, or an Anthropic/OpenAI key."

@@ -10,9 +10,9 @@ A-level answers marked like the exam board would: History, Politics, Psychology,
 |---|---|---|
 | saemark inside Claude (web, desktop, iPhone app) | Your Claude account | Your Claude plan |
 | saemark website | OpenRouter sign-in, or an Anthropic / OpenAI / OpenRouter key | Your own API credits |
-| Local saemark (Mac, Windows) | **Sign in with ChatGPT**, plus everything above | Your ChatGPT Plus/Pro plan, or your credits |
+| saemark app (Mac .dmg, Windows .exe) | **Sign in with ChatGPT**, plus everything above | Your ChatGPT Plus/Pro plan, or your credits |
 
-Download local saemark from [Releases](https://github.com/sae331/saemark/releases/latest): `saemark-mac.zip` or `saemark-windows.zip`.
+Download the saemark app from [Releases](https://github.com/sae331/saemark/releases/latest): `saemark-windows-setup.exe` (Windows) or `saemark-mac.dmg` (Mac). It opens in its own window.
 
 ## How marking works
 

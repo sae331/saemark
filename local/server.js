@@ -65,11 +65,11 @@ async function verifyIdToken(idToken, { clientId, nonce }) {
 
 /* ---------- OAuth flow ---------- */
 const pending = new Map(); // state -> {verifier, nonce, clientId, created}
-function authorizeUrl() {
+function authorizeUrl(desktop = false) {
  const cred = getCred(); const verifier = rand(48), state = rand(24), nonce = rand(24);
  const challenge = b64u(crypto.createHash('sha256').update(verifier).digest());
  const clientId = cred && cred.client_id ? cred.client_id : 'dynamic_agent_client';
- pending.set(state, { verifier, nonce, clientId, created: Date.now() });
+ pending.set(state, { verifier, nonce, clientId, desktop, created: Date.now() });
  const q = { client_id: clientId, response_type: 'code', redirect_uri: REDIRECT, scope: SCOPE, resource: RESOURCE, state, nonce, code_challenge: challenge, code_challenge_method: 'S256', ext_agent_host_id: hostId() };
  if (!cred) q.agent_name_hint = APP_NAME;
  else { if (cred.id_token) q.id_token_hint = cred.id_token; if (cred.email) q.login_hint = cred.email }
@@ -89,7 +89,7 @@ async function handleCallback(params) {
  const claims = await verifyIdToken(t.id_token, { clientId, nonce: st.nonce });
  const prev = getCred(); if (prev && prev.sub && prev.sub !== claims.sub && prev.client_id === clientId) { /* different account: replace */ }
  writeJSON('chatgpt.json', { client_id: clientId, sub: claims.sub, email: claims.email || null, name: claims.name || null, id_token: t.id_token, access_token: t.access_token, refresh_token: t.refresh_token, scope: t.scope, expires_at: Date.now() + (t.expires_in || 3600) * 1000 });
- return claims;
+ return Object.assign({}, claims, { desktop: !!st.desktop });
 }
 let refreshing = null; // one refresh at a time: refresh tokens rotate, so parallel refreshes would invalidate each other
 async function accessToken() {
@@ -148,8 +148,11 @@ const server = http.createServer(async (req, res) => {
   if (u.pathname === '/api/local/ping') return send(res, 200, { saemark: 'local', version: '1.0.0' });
   if (u.pathname === '/api/chatgpt/status') { const c = getCred(); return send(res, 200, c && c.refresh_token ? { signedIn: true, email: c.email, name: c.name } : { signedIn: false }) }
   if (u.pathname === '/api/chatgpt/login') { res.writeHead(302, { Location: authorizeUrl() }); return res.end() }
+  if (u.pathname === '/api/chatgpt/login-url') return send(res, 200, { url: authorizeUrl(true) }); // desktop app: sign-in happens in the system browser
   if (u.pathname === '/auth/callback') {
-   try { await handleCallback(Object.fromEntries(u.searchParams)); res.writeHead(302, { Location: '/?chatgpt=signed-in' }); return res.end() }
+   try { const c = await handleCallback(Object.fromEntries(u.searchParams));
+    if (c.desktop) return send(res, 200, page('Signed in to saemark', 'You can close this tab and go back to the saemark app.'), 'text/html; charset=utf-8');
+    res.writeHead(302, { Location: '/?chatgpt=signed-in' }); return res.end() }
    catch (e) { return send(res, 400, page('Sign-in did not finish', escH(e.message)), 'text/html; charset=utf-8') }
   }
   if (u.pathname === '/api/chatgpt/logout' && req.method === 'POST') { removeFile('chatgpt.json'); return send(res, 200, { ok: true }) }
@@ -165,7 +168,7 @@ const server = http.createServer(async (req, res) => {
  } catch (e) { send(res, 500, { error: 'server_error', message: e.message }) }
 });
 
-server.on('error', e => { if (e.code === 'EADDRINUSE') { console.log(`saemark is already running. Open http://${HOST}:${PORT}`); openBrowser(`http://${HOST}:${PORT}`); setTimeout(() => process.exit(0), 500) } else { console.error(e); process.exit(1) } });
+server.on('error', e => { if (process.env.SAEMARK_ELECTRON) { console.error('saemark server error:', e.message); return } if (e.code === 'EADDRINUSE') { console.log(`saemark is already running. Open http://${HOST}:${PORT}`); openBrowser(`http://${HOST}:${PORT}`); setTimeout(() => process.exit(0), 500) } else { console.error(e); process.exit(1) } });
 function openBrowser(url) { if (process.env.SAEMARK_NO_OPEN) return; const cmd = process.platform === 'darwin' ? `open "${url}"` : process.platform === 'win32' ? `start "" "${url}"` : `xdg-open "${url}"`; exec(cmd, () => {}) }
 server.listen(PORT, HOST, () => { console.log(`saemark is running at http://${HOST}:${PORT}\nKeep this window open while you use saemark. Close it to stop.`); openBrowser(`http://${HOST}:${PORT}`) });
 module.exports = { server, verifyIdToken };
